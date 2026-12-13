@@ -329,77 +329,8 @@ class Pipeline:
 
         # 4 translating
         t = time.perf_counter()
-        # 拟声词只翻"气球里"的那些；压在画面上的（气泡外）一律保持原文，不擦不写。
-        # 气泡外平涂会盖掉背景线画（实测 すーん 压在地板线条上被涂白一块），
-        # 而且那里本来就是画面的一部分，不该动。
-        keep_original: list[Region] = []
-        for r in regions:
-            sig = getattr(r, "sig", None) or {}
-            # ③ 气泡证据豁免（Hy 待办 05）：Koharu 给了 mask = 有气泡承载体，
-            # 即使 detector 漏了气泡（35#18「ありがとう」in_bubble=0）也不是拟声词，
-            # 要进擦除流程。压图字（无 mask）仍走 sfx/arttext 保持原文。
-            bubble_evidence = bool(sig.get("has_mask"))
-            # Hy 待办 1：低置信（prob<0.75）且不在泡内（压图）→ 保持原文。
-            # 24 标题「わっ! ぷりこねっ!」prob 0.717 实测命中（译文「哇! 太棒了!」
-            # 是误翻）；MMT 参照同页该标题也没翻。放在 CTD 覆盖豁免之前：
-            # 低置信的优先级高于覆盖率。
-            if r.prob < 0.75 and not r.in_bubble:
-                r.kind = "sfx"
-                keep_original.append(r)
-                continue
-            # ② CTD 覆盖豁免（2026-11-15，60 区实测）：region 内 CTD seg 覆盖
-            # ≥19% = 规整文字行——台词组实测全部 ≥19%（24 号透明泡台词
-            # 22~33%），艺术字/拟声词组除 2 个已知例外全部 ≤16%（ザワ 2-4、
-            # プリコネ logo 10、DOOM 10、しゃんっ 14）。这类区是 det/OCR 都
-            # 认可的正文，不进拟声词/压图大字保留流程。已知残留：30 号
-            # COMIC POOL（46%）维持现状误翻。
-            if ctd_seg is not None:
-                x0, y0, x1, y1 = [max(0, int(v)) for v in r.rect]
-                x1, y1 = min(ctd_seg.shape[1], x1), min(ctd_seg.shape[0], y1)
-                if (x1 > x0 and y1 > y0
-                        and float((ctd_seg[y0:y1, x0:x1] > 0.5).mean()) >= 0.19
-                        and not (r.sig.get("block_art")
-                                 or float(r.sig.get("fs_ratio") or 0.0) >= ART_FS_RATIO)):
-                    continue
-            if is_sfx(r) and (not r.in_bubble or not cfg.translate_onomatopoeia) and not bubble_evidence:
-                r.kind = "sfx"
-                keep_original.append(r)
-            elif is_art_text(page.image, det_prob, r, cfg):
-                r.kind = "arttext"     # 压图大字：kind 保留 arttext，别盖成 sfx（调试时会看错）
-                keep_original.append(r)
-        n_arttext = sum(1 for r in keep_original if r.kind == "arttext")
-        keep_ids = {id(r) for r in keep_original}
-        doing = [r for r in regions if id(r) not in keep_ids]
-        for r in keep_original:
-            r.target_text = ""     # 拟声词/压图大字默认保持原文：不擦、不译、不写
-            r.erase_mode = "skip"  # ③：不进擦除流程的区，erase_mode 同步标记
-        # 并句判据要区分"真气泡框"和"白底连通域框"：前者来自气泡检测器，是可信的
-        # 气泡边界；后者只是在整格白底上糊的一大片（30 号 boxes 为空、整格文字共享
-        # 一片白），拿它当"两块相邻"的证据会把并排的两段话并成一句。
-        # 这与 merge 那边 `labels = ... if boxes else -1` 是同一条原则。
-        for r in regions:
-            r.sig["bubble_trusted"] = bool(boxes)
-        # 相切气泡里的一句话：先按"整句"翻译，再按比例切回各自的气泡。
-        # 排版仍然逐气泡，跨框画字的结构性保证不受影响。
-        groups = stitch_groups(doing) if cfg.stitch_bubbles else [[r] for r in doing]
-        # 翻译单元：字段行区（tight 页、冒号行 ≥3 或行数 ≥12 的多行区）按 OCR 行
-        # 拆成独立 payload 项——行对齐按构造保证，不走"按长度比例猜切口"的
-        # split_translation（30 号 A 块丢译文事故的根源）。普通多行台词区不触发，
-        # 保持整句翻译；多区并句组（17 号特性）也不拆。
-        tight = not boxes
-        units: list[tuple[str, object]] = []
-        for g in groups:
-            if len(g) == 1 and _field_list(g[0], tight):
-                for l in (g[0].lines or [g[0]]):
-                    units.append(("line", (g[0], l)))
-            else:
-                units.append(("group", g))
-        payload = [
-            u[1][1].source_text if u[0] == "line"
-            else ("".join(r.source_text for r in u[1]) if len(u[1]) > 1
-                  else u[1][0].source_text)
-            for u in units
-        ]
+        keep_original, doing, units, payload, n_arttext = self._select_translate(
+            page, regions, ctd_seg, det_prob, boxes)
         # 视觉翻译器要用整页图：把 image 传给认识它的翻译器，纯文本实现直接忽略。
         # 术语表：全区行源文 → 模糊匹配命中条目注入（见 core/terms.py 的数据流）。
         # 只注命中的条目，不是整表——vision 档的 prompt 预算保护。
@@ -480,85 +411,7 @@ class Pipeline:
         if len(translated) < len(units):
             translated += ["" for _ in range(len(units) - len(translated))]
 
-        line_parts: dict[int, tuple[Region, list[str]]] = {}
-        for (kind, obj), tr in zip(units, translated):
-            tr = (tr or "").strip()
-            if kind == "line":
-                reg, _line = obj
-                ent = line_parts.setdefault(id(reg), (reg, []))
-                ent[1].append(tr)
-                continue
-            g = obj
-            if len(g) == 1:
-                # 译文只有标点 / 为空 → 视为没翻译出来，保留原图，不擦不写
-                g[0].target_text = tr if is_meaningful(tr, 1) else ""
-                continue
-            if tr:
-                for r, piece in zip(g, split_translation(tr, [x.source_text for x in g])):
-                    r.target_text = piece if is_meaningful(piece, 1) else ""
-            # 整句没译出来（百度把多行吃掉），或**切回时某块分到空片段** → 逐区重译。
-            # 切回是按原文长度比例猜的：真译比原文短、或切口落在半句中间时，某一块
-            # 会得到空串/纯标点，被 is_meaningful 拒掉。没有这一步的话，"猜错切口"
-            # 就等于"整块漏翻"，而且只表现为那块保留原文，看不出是切分的问题。
-            # （MTT 不需要这一步：它一个区一条文本，从不切回。）
-            if any(not (r.target_text or "").strip() for r in g):
-                singles = self.translator.translate(
-                    [r.source_text for r in g], cfg.source_lang, cfg.target_lang, ctx
-                )
-                singles = list(singles) + [""] * (len(g) - len(singles))
-                for r, piece in zip(g, singles):
-                    r.target_text = piece.strip() if is_meaningful(piece or "", 1) else ""
-        # 字段行区回写：每行译文按原行序拼回（行译文用「，」分隔——渲染层按宽度
-        # 重排，不识别 \n；逗号既标出字段边界又是合法的 CJK 断行点）。
-        # 同时把 (行框, 行译文) 交给 sig.field_rows——L2 渲染据此逐行画回原行
-        # 位置（同一触发信号的两处消费，见 render._render_field_rows）。
-        for r, parts in line_parts.values():
-            lines = r.lines or [r]
-            good = [(l, p) for l, p in zip(lines, parts) if is_meaningful(p, 1)]
-            txt = _tidy("，".join(p for _, p in good))
-            r.target_text = txt if is_meaningful(txt, 1) else ""
-            if r.target_text and len(good) * 2 >= len(lines):
-                r.sig["field_rows"] = [((int(l.rect[0]), int(l.rect[1]),
-                                         int(l.rect[2]), int(l.rect[3])),
-                                        _tidy(p)) for l, p in good]
-        # 单条瞬时失败：批量返回行数不符时会退到逐行重发，而 `CloudTranslator._single`
-        # 对单条失败直接返回空、不重试（`cloud.py:115-123`）——表现就是
-        # "整页译出 13/14，某一块静默保留原文"，日志里看不出任何异常。
-        # 只在**本页确实译出了东西**时补一次：翻译器整体不可用（余额/鉴权）时
-        # 全部为空，`len(blanks) < len(doing)` 不成立，不会逐区打请求。
-        blanks = [r for r in doing if not (r.target_text or "").strip()]
-        if blanks and len(blanks) < len(doing):
-            for r, piece in zip(blanks, self.translator.translate(
-                    [r.source_text for r in blanks], cfg.source_lang, cfg.target_lang, ctx)):
-                if piece and is_meaningful(piece, 1):
-                    r.target_text = piece.strip()
-        for r in doing:
-            r.target_text = _tidy(r.target_text)
-        # Hy 待办 2：译文与原文高度相似（≥0.9）→ 翻了等于没翻，还把手写体/
-        # 艺术字换成正文体 → 保留原文。清空 target_text 后自然不擦不写
-        # （to_erase 按 target_text 过滤）。17 号「Twinue→Twinue」实测命中。
-        import difflib
-        for r in doing:
-            tr = (r.target_text or "").strip()
-            src_t = (r.source_text or "").strip()
-            if not tr or not src_t or len(tr) < 2:
-                continue
-            if difflib.SequenceMatcher(None, src_t, tr).ratio() >= 0.9:
-                r.target_text = ""
-        # 引擎连不上时整页会"成功但输出原图"（失败保留原文）。留一个显式记号，
-        # 否则「没译出来」和「翻译器根本没连上」在日志/抓包里长得一模一样。
-        # 术语收割：LLM 档响应里的 TERMS| 对 → 术语表（供后续页注入/人工查阅）
-        drain = getattr(self._translator, "drain_terms", None)
-        if drain:
-            self.terms.harvest(drain(), self._page_seq)
-        n_translated = sum(1 for r in doing if r.target_text.strip())
-        page.meta["n_translated"] = n_translated
-        page.meta["n_arttext"] = n_arttext
-        if doing and not n_translated:
-            page.meta["translation_failed"] = True
-            log.warning("no translation produced for %d regions (translator=%s); "
-                        "keeping original", len(doing),
-                        getattr(self.translator, "name", type(self.translator).__name__))
+        n_translated = self._apply_translations(page, doing, units, translated, n_arttext, ctx)
         timing["translating"] = time.perf_counter() - t
         self.bus.stage("mask-generation", 0.70)
 
@@ -673,3 +526,149 @@ class Pipeline:
         page.regions = regions
         timing["textline_merge"] = time.perf_counter() - t
         return regions, ctd_seg, boxes
+
+    def _select_translate(self, page: Page, regions: list[Region],
+                          ctd_seg, det_prob: np.ndarray, boxes):
+        """④ 决定哪些区翻译、怎么切翻译单元。
+
+        拟声词/压图大字保持原文（不擦不译），其余进翻译；相切气泡按整句翻
+        再切回。返回 (keep_original, doing, units, payload, n_arttext)。
+        """
+        cfg = self.cfg
+        keep_original: list[Region] = []
+        for r in regions:
+            sig = getattr(r, "sig", None) or {}
+            # Koharu 给了 mask = 有气泡承载体，即使 detector 漏了气泡也不是拟声词
+            bubble_evidence = bool(sig.get("has_mask"))
+            # 低置信（prob<0.75）且不在泡内（压图）→ 保持原文，优先级高于覆盖率
+            if r.prob < 0.75 and not r.in_bubble:
+                r.kind = "sfx"
+                keep_original.append(r)
+                continue
+            # CTD 覆盖 ≥19% = 规整文字行，是 det/OCR 都认可的正文，不按拟声词处理
+            if ctd_seg is not None:
+                x0, y0, x1, y1 = [max(0, int(v)) for v in r.rect]
+                x1, y1 = min(ctd_seg.shape[1], x1), min(ctd_seg.shape[0], y1)
+                if (x1 > x0 and y1 > y0
+                        and float((ctd_seg[y0:y1, x0:x1] > 0.5).mean()) >= 0.19
+                        and not (r.sig.get("block_art")
+                                 or float(r.sig.get("fs_ratio") or 0.0) >= ART_FS_RATIO)):
+                    continue
+            if is_sfx(r) and (not r.in_bubble or not cfg.translate_onomatopoeia) and not bubble_evidence:
+                r.kind = "sfx"
+                keep_original.append(r)
+            elif is_art_text(page.image, det_prob, r, cfg):
+                r.kind = "arttext"     # 压图大字：kind 保留 arttext，别盖成 sfx
+                keep_original.append(r)
+        n_arttext = sum(1 for r in keep_original if r.kind == "arttext")
+        keep_ids = {id(r) for r in keep_original}
+        doing = [r for r in regions if id(r) not in keep_ids]
+        for r in keep_original:
+            r.target_text = ""     # 保持原文：不擦、不译、不写
+            r.erase_mode = "skip"
+        # 区分"真气泡框"和"白底连通域框"：后者只是整格白底糊的一片，不能当并句证据
+        for r in regions:
+            r.sig["bubble_trusted"] = bool(boxes)
+        # 相切气泡里的一句话：先按整句翻，再按比例切回各自气泡；排版仍逐气泡
+        groups = stitch_groups(doing) if cfg.stitch_bubbles else [[r] for r in doing]
+        # 字段行区按 OCR 行拆成独立 payload 项（行对齐按构造保证，不猜切口）；
+        # 普通多行台词保持整句，多区并句组不拆
+        tight = not boxes
+        units: list[tuple[str, object]] = []
+        for g in groups:
+            if len(g) == 1 and _field_list(g[0], tight):
+                for ln in (g[0].lines or [g[0]]):
+                    units.append(("line", (g[0], ln)))
+            else:
+                units.append(("group", g))
+        payload = [
+            u[1][1].source_text if u[0] == "line"
+            else ("".join(r.source_text for r in u[1]) if len(u[1]) > 1
+                  else u[1][0].source_text)
+            for u in units
+        ]
+        return keep_original, doing, units, payload, n_arttext
+    def _apply_translations(self, page: Page, doing: list[Region], units: list, translated: list,
+                            n_arttext: int, ctx: dict) -> int:
+        """⑤ 把译文回写到 region：切回失败重译、空译文补译、相似度过滤。"""
+        cfg = self.cfg
+        line_parts: dict[int, tuple[Region, list[str]]] = {}
+        for (kind, obj), tr in zip(units, translated):
+            tr = (tr or "").strip()
+            if kind == "line":
+                reg, _line = obj
+                ent = line_parts.setdefault(id(reg), (reg, []))
+                ent[1].append(tr)
+                continue
+            g = obj
+            if len(g) == 1:
+                # 译文只有标点 / 为空 → 视为没翻译出来，保留原图，不擦不写
+                g[0].target_text = tr if is_meaningful(tr, 1) else ""
+                continue
+            if tr:
+                for r, piece in zip(g, split_translation(tr, [x.source_text for x in g])):
+                    r.target_text = piece if is_meaningful(piece, 1) else ""
+            # 整句没译出来（百度把多行吃掉），或**切回时某块分到空片段** → 逐区重译。
+            # 切回是按原文长度比例猜的：真译比原文短、或切口落在半句中间时，某一块
+            # 会得到空串/纯标点，被 is_meaningful 拒掉。没有这一步的话，"猜错切口"
+            # 就等于"整块漏翻"，而且只表现为那块保留原文，看不出是切分的问题。
+            # （MTT 不需要这一步：它一个区一条文本，从不切回。）
+            if any(not (r.target_text or "").strip() for r in g):
+                singles = self.translator.translate(
+                    [r.source_text for r in g], cfg.source_lang, cfg.target_lang, ctx
+                )
+                singles = list(singles) + [""] * (len(g) - len(singles))
+                for r, piece in zip(g, singles):
+                    r.target_text = piece.strip() if is_meaningful(piece or "", 1) else ""
+        # 字段行区回写：每行译文按原行序拼回（行译文用「，」分隔——渲染层按宽度
+        # 重排，不识别 \n；逗号既标出字段边界又是合法的 CJK 断行点）。
+        # 同时把 (行框, 行译文) 交给 sig.field_rows——L2 渲染据此逐行画回原行
+        # 位置（同一触发信号的两处消费，见 render._render_field_rows）。
+        for r, parts in line_parts.values():
+            lines = r.lines or [r]
+            good = [(l, p) for l, p in zip(lines, parts) if is_meaningful(p, 1)]
+            txt = _tidy("，".join(p for _, p in good))
+            r.target_text = txt if is_meaningful(txt, 1) else ""
+            if r.target_text and len(good) * 2 >= len(lines):
+                r.sig["field_rows"] = [((int(l.rect[0]), int(l.rect[1]),
+                                         int(l.rect[2]), int(l.rect[3])),
+                                        _tidy(p)) for l, p in good]
+        # 单条瞬时失败：批量返回行数不符时会退到逐行重发，而 `CloudTranslator._single`
+        # 对单条失败直接返回空、不重试（`cloud.py:115-123`）——表现就是
+        # "整页译出 13/14，某一块静默保留原文"，日志里看不出任何异常。
+        # 只在**本页确实译出了东西**时补一次：翻译器整体不可用（余额/鉴权）时
+        # 全部为空，`len(blanks) < len(doing)` 不成立，不会逐区打请求。
+        blanks = [r for r in doing if not (r.target_text or "").strip()]
+        if blanks and len(blanks) < len(doing):
+            for r, piece in zip(blanks, self.translator.translate(
+                    [r.source_text for r in blanks], cfg.source_lang, cfg.target_lang, ctx)):
+                if piece and is_meaningful(piece, 1):
+                    r.target_text = piece.strip()
+        for r in doing:
+            r.target_text = _tidy(r.target_text)
+        # Hy 待办 2：译文与原文高度相似（≥0.9）→ 翻了等于没翻，还把手写体/
+        # 艺术字换成正文体 → 保留原文。清空 target_text 后自然不擦不写
+        # （to_erase 按 target_text 过滤）。17 号「Twinue→Twinue」实测命中。
+        import difflib
+        for r in doing:
+            tr = (r.target_text or "").strip()
+            src_t = (r.source_text or "").strip()
+            if not tr or not src_t or len(tr) < 2:
+                continue
+            if difflib.SequenceMatcher(None, src_t, tr).ratio() >= 0.9:
+                r.target_text = ""
+        # 引擎连不上时整页会"成功但输出原图"（失败保留原文）。留一个显式记号，
+        # 否则「没译出来」和「翻译器根本没连上」在日志/抓包里长得一模一样。
+        # 术语收割：LLM 档响应里的 TERMS| 对 → 术语表（供后续页注入/人工查阅）
+        drain = getattr(self._translator, "drain_terms", None)
+        if drain:
+            self.terms.harvest(drain(), self._page_seq)
+        n_translated = sum(1 for r in doing if r.target_text.strip())
+        page.meta["n_translated"] = n_translated
+        page.meta["n_arttext"] = n_arttext
+        if doing and not n_translated:
+            page.meta["translation_failed"] = True
+            log.warning("no translation produced for %d regions (translator=%s); "
+                        "keeping original", len(doing),
+                        getattr(self.translator, "name", type(self.translator).__name__))
+        return n_translated
