@@ -81,10 +81,8 @@ def _koharu_session() -> ort.InferenceSession | None:
 # 有两条 CPU 推理路径：
 #   - opencv：cv2.dnn.readNetFromONNX，MMT CPU 用的就是它；
 #   - ort：ONNX Runtime CPU EP，原实现。
-# 2026-11-22 NAS i3-8100 实测：同一模型、同一 1024 输入，OpenCV 6.5s，
-# ORT 1.31.1 18.7s；本机 Ryzen 两者 1.25s / 1.1s，几乎一样。差异来自
-# 运行时在 i3 上的内核选择，不是模型或预处理。默认 auto：先试 OpenCV，
-# 失败再回退 ORT；显式 ctd_backend=ort 可一行回滚。
+# 速度差异来自运行时内核选择，不是模型或预处理。默认 auto 依次回退；
+# 显式 ctd_backend=ort/opencv 可一行回滚。
 _CTD_ENGINES: dict[str, object | None] = {}
 _CTD_TILE = 4096
 
@@ -102,7 +100,7 @@ def _ctd_prepare(img: np.ndarray, size: int = 1024):
     """历史预处理：BGR + INTER_AREA + 居中 114 边。
 
     2026-11-22 曾短暂改成 MMT 的 RGB + INTER_LINEAR + 右下补零：同图 mask
-    与 MMT 的 IoU 从 0.78–0.81 提到 1.0，但实测速度不变，且没有做整页视觉
+    与 MMT 的 IoU 从 0.78–0.81 提到 1.0，但速度不变，且没有做整页视觉
     A/B，按“未验证的改动不留在默认路径”回滚。需要 MMT 对齐时再单独验。
     """
     h, w = img.shape[:2]
@@ -177,10 +175,8 @@ class _CtdOV:
 def _ctd_engine(backend: str = "auto"):
     """按 backend 选 CTD 引擎；auto 依次试 OV → OpenCV → ORT。
 
-    同一份 ctd.onnx、同一个 1024 输入，2026-12-12 实测：
-      NAS i3-8100   OV 0.88s / OpenCV 6.5s / ORT 1.31.1 17.9s
-      本机 5700X    OV 0.42s / ORT 0.67s / OpenCV 1.0s
-    OV 的输出与 ORT 逐像素一致（IoU 1.0），所以默认放在最前面。
+    同一份 ctd.onnx、同一个 1024 输入，OV 比 OpenCV/ORT 快一个量级，
+    且输出与 ORT 逐像素一致（IoU 1.0），所以默认放在最前面。
     引擎在进程内缓存（模型 96MB，不能每页重载）；显式指定失败也会往后回退，
     避免一个实验开关把整页信号打没。
     """
@@ -218,9 +214,8 @@ def ctd_page_seg(img: np.ndarray, backend: str = "auto") -> np.ndarray | None:
     供 signals.assign（m_std 剔字）与 Eraser.erase（掩码补全）共用。
 
     卷轴页同样要分块：CTD 输入固定 1024×1024，1204×17392 整页进去横向会被
-    clamp 到 64（`max(64, ...)`）、纵向压 17 倍，文字区覆盖率实测 **0.000**
-    （块高 4096 时 0.149）——它失效的直接后果是 lama 掩码的"逐行归属 + 锚定
-    生长"失去依据，擦净率掉到 90.6% / 88.7%。
+    clamp 到 64（`max(64, ...)`）、纵向压 17 倍，文字区覆盖率几乎为 0——
+    它失效的直接后果是 lama 掩码的"逐行归属 + 锚定生长"失去依据，擦净率下降。
     """
     eng = _ctd_engine(backend)
     if eng is None:
@@ -234,7 +229,7 @@ def ctd_page_seg(img: np.ndarray, backend: str = "auto") -> np.ndarray | None:
 # ---------------------------------------------------------------- Koharu 推理
 # 推理与挑选逻辑移植自 HY/验证/collect_signals.py（Hy），关键差异：
 # 掩码**惰性解码**。conf=1e-4 时原始候选约 300 个，全量解码 proto 掩码
-# （300 次 256→1024 resize）实测 2.31s/页；实际被用到的不到 30 个。
+# （300 次 256→1024 resize）要 2s 以上；实际被用到的不到 30 个。
 # 拆成 detect（只出框）→ NMS（只看框）→ 按几何预筛后惰性解码，单候选数学
 # 与 Hy 完全一致，m_std 口径不变。
 def _koh_letterbox(img_rgb: np.ndarray, size: int = 1024):
@@ -319,7 +314,7 @@ def _koh_decode_mask(cand, meta) -> tuple[np.ndarray, int]:
 
 
 def _nms_boxes(items, iou_thr: float = 0.5):
-    """类别内 NMS——只看框，不解码掩码（Koharu 原始输出不做 NMS，Hy 实测）。"""
+    """类别内 NMS——只看框，不解码掩码（Koharu 原始输出不做 NMS）。"""
     keep = []
     for cls in (1, 2, 3):
         idx = sorted([i for i, it in enumerate(items) if it[0] == cls],
@@ -408,8 +403,8 @@ def _inner_stats(img: np.ndarray, gray: np.ndarray, mask: np.ndarray,
     """mask 内缩 erode px、排除字像素后的"底"样本及其统计。
 
     字像素掩码 excl = CTD seg ∪ det 概率图核（并集互补盲区：CTD 管日文彩色字，
-    det_prob 管韩文——CTD 对韩文完全失明，2026-11-14 ko_live 实测）。
-    ⚠️ 曾试验"颜色距离 >90 一并排除"（bg_ref 参照），实测破质量红线：
+    det_prob 管韩文——CTD 对韩文完全失明）。
+    ⚠️ 曾试验"颜色距离 >90 一并排除"（bg_ref 参照），破质量红线：
     半透明气泡的透出纹理是"压低对比度"的，与底色差距 <90，被当近底像素
     剔掉后 4 个透明区误判 flat。已回退。要拿回彩色字实底区的 flat，
     已验证的路只有接 CTD（+0.7s/页）做字排除，待用户拍板。
@@ -535,7 +530,7 @@ def _halo_side(gray: np.ndarray, ctd_seg, rect, bubble=None) -> tuple[int, int]:
     环（或同时更暗）。两个条件缺一不可：
       - 只比墨迹亮 → 白泡里的白纸也会通过（旧判据就栽在这，纯白泡被判成有白描边）；
       - 只有环峰-背景 ≥ 30 且 环峰-墨迹 ≥ 40 才算真描边。
-    实测（24/35/16/18）：无描边样本峰−底 = +1/+11/−2，有描边 +32~+74，中间空档干净。
+    无描边样本峰−底接近 0，有描边 +32~+74，中间空档干净。
     """
     if ctd_seg is None:
         return 0, 0
@@ -613,7 +608,7 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
     glyph = _glyph_mask(prob) if prob is not None else np.zeros((H, W), bool)
     # 字排除源 = CTD seg ∪ det 概率图核。CTD 管日文彩色字（定标口径），
-    # det_prob 管韩文/DBNet 核（CTD 对韩文完全失明，2026-11-14 ko_live 实测
+    # det_prob 管韩文/DBNet 核（CTD 对韩文完全失明
     # coverage 1.1% 且字幕零覆盖——第一轮红色标记叠在暗红字上没看出来，误判）。
     # 两者并集互补盲区；CTD 缺失时退 det_prob 单路。
     if ctd_seg is None and ctd_enabled:

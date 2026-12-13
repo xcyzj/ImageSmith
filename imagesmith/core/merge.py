@@ -57,7 +57,7 @@ def in_balloon(rect, boxes, ratio: float = 1.5) -> bool:
 
     气泡检测器同时会给出贴着文字的紧框（text_bubble 的 bbox）和真正包住文字的
     气球框，两者的框都可能包含文字中心，区别在**面积**：气球框至少比文字框大
-    1.5 倍（实测 6 页：1.81 / 1.83 / 2.87 …），紧框只大 4–8%。
+    1.5 倍，紧框只大 4–8%。
     所以"存在一个包含文字中心且面积 ≥ ratio×文字面积 的框"就是"在气球里"。
     """
     x0, y0, x1, y1 = rect
@@ -281,11 +281,9 @@ def merge_lines(
         groups.setdefault(uf.find(i), []).append(i)
     merged: list[list[int]] = list(groups.values())
 
-    # ③ 第二阶段：`HY_LEAN_MERGE=1` 跳过 uf2/uf3 两遍历史补漏合并。
-    # ⚠️ 实测不安全（22:30 三档 A/B，`HY/验证/verify_mst_lean.py`）：跳过会让
-    # 03/04 等无 Koharu 实例页 region 数上涨（03: 4→7、04: 5→7、01: 9→10），
-    # 译文分段变碎、整页差异 6~10 万 px，35 号也从 0 差异变成 68647 px。
-    # 这些页全靠几何护栏兜底。**默认必须关闭**，仅保留作实验开关。
+    # ③ 第二阶段：IMAGESMITH_LEAN_MERGE=1 跳过 uf2/uf3 两遍补漏合并。
+    # ⚠️ 不安全：无 Koharu 实例页 region 数上涨、译文分段变碎，整页差异显著。
+    # **默认必须关闭**，仅保留作实验开关。
     import os
     lean = env_flag("LEAN_MERGE")
     keys = _merge_overlap_groups(lines, merged, labels, bubbles, cfg, tight, lean)
@@ -300,8 +298,7 @@ def _merge_overlap_groups(lines: list[Region], merged: list[list[int]],
                           tight: bool, lean: bool) -> list[list[int]]:
     """(3a) 包围盒重叠过多、且气泡身份不冲突的两组再合并（同一气泡被切成两块）。
 
-    lean=True 时跳过（HY_LEAN_MERGE=1，实测不安全：无 Koharu 实例页 region 数
-    上涨、整页差异 6~10 万 px，仅保留作实验开关）。
+    lean=True 时跳过（IMAGESMITH_LEAN_MERGE=1；不安全，仅作实验开关）。
     """
     uf2 = UnionFind(len(merged))
     for gi in range(len(merged)):
@@ -465,7 +462,7 @@ def _same_balloon(a: Region, b: Region) -> bool:
     `bubble_label`（白色连通域 id），这才是「同框」的硬证据。
     门槛 0.30 与 `merge_lines` 里 uf3 判定「同一气泡」的口径一致：
     - 同泡被字笔画切成两块时，两个气泡框是同一片白的两次裁剪，IoU 常 ≥0.4；
-    - 相邻两泡（07 号 P1/P9 只隔 8px）IoU 实测 0.01，必须拦住。
+    - 相邻两泡只隔几像素时 IoU 极低，必须拦住。
     任一方没有气泡证据（detector 漏检/透明泡）→ 放行，保持旧行为，
     避免误伤本来就靠几何兜底的页。
     """
@@ -623,8 +620,8 @@ def merge_by_instance(regions: list[Region], cfg: Config) -> list[Region]:
     二次分组：**实例定大边界（不同实例绝不合并）→ 气泡定真边界 → 几何确认是不是同一段**。
     无实例（-1，无轮廓透底泡等 Koharu 漏检）完全不参与，保留原分组。
 
-    ⚠️ 实例 ≠ 气泡：Koharu 常把一个实例覆盖到相邻两三个气泡上（07 号实测
-    P2/P8/P10 三泡同实例），只靠几何会把它们并成一段、文本按 y 交叉成乱句。
+    ⚠️ 实例 ≠ 气泡：Koharu 常把一个实例覆盖到相邻两三个气泡上，
+    只靠几何会把它们并成一段、文本按 y 交叉成乱句。
     所以实例内先 `_bubble_clusters` 按气泡切簇，MST 只在簇内跑；文本按
     「先泡、后行」拼接。`HY_NO_BUBBLE_GATE=1` 可关掉这两层（回退 v11）。
 
@@ -758,7 +755,7 @@ def _edge_white(gray: np.ndarray, box, side: str, thick: int, thresh: int = 200)
 def grow_box(gray: np.ndarray, box, max_ratio: float = 2.6, thresh: int = 200):
     """把气泡框沿着白色区域向外长到轮廓线为止。
 
-    逐行裁出来的气泡框经常只剩文字那一竖条（2.png 中间气泡实测宽度只有真实的一半），
+    逐行裁出来的气泡框经常只剩文字那一竖条（宽度可能只有真实的一半），
     字就被挤成很窄的一列。这里朝四个方向试探性地长，碰到黑描边/画面就停。
     """
     x0, y0, x1, y1 = box
@@ -880,12 +877,12 @@ def _line_angle(q) -> float:
 def _group_angle(lines_) -> float:
     """整组的倾斜角；各行不一致（>5°）就返回 0，宁可不转。
 
-    只在 [8°, 45°] 区间启用：实测单字的框角度抖动可达 ±5°（24 号「お」10.1°），
+    只在 [8°, 45°] 区间启用：单字的框角度抖动可达 ±5°，
     所以只用"行数 ≥2 或文本 ≥4 字"的组，噪声才足够小。
     """
     if not lines_:
         return 0.0
-    # 单字/超短文本的角度是噪声（24 号「お」实测 10.1°），不参与旋转
+    # 单字/超短文本的角度是噪声，不参与旋转
     if (len(lines_) < 2
             and len("".join((getattr(l, "source_text", "") or "") for l in lines_)) < 4):
         return 0.0
@@ -988,9 +985,8 @@ def _dedupe_lines(lines_):
 
     判据：两行矩形 IoU > 0.35 **且** 一行文本是另一行的前缀（或反之）→ 保留更完整的。
 
-    12 号实测：黑底白字「KNOCKS ME OFF MY FEET!!!」被检成六段，其中三对是重复
-    （`KNC ⊂ KNOCKS`、`ME O ⊂ ME OFF MY`、`FEE ⊂ FEET!!!`，IoU 0.41–0.43），
-    拼起来变成 `KNC KNOCKS ME OFF MY ME O FEE FEET!!!`。
+    黑底白字的长句常被检成多段，其中几对是重复（`KNC ⊂ KNOCKS`、
+    `ME O ⊂ ME OFF MY`、`FEE ⊂ FEET!!!`），拼起来变成重复文本。
     前缀关系是强判据：同一气泡里上下两行正常文本不会互为前缀，所以不会误删。
 
     MTT 没有这一步：它的 `split_text_region` 只在「距离 > 1.5×字号」处切，
@@ -1096,7 +1092,7 @@ def is_sfx(region: Region) -> bool:
     # 主信号：文字不在气球框里（直接压在画面上）。用检测器的气球框判断，
     # 而不是"有没有白色连通域"——后者对地板留白也会给一个紧贴文字的框。
     # 拉丁字母例外（MMT 行为对齐）：拉丁短文本压图照常翻译（MMT 的翻译
-    # prompt 明确要求把 SFX 翻成目标语拟声词，03 号深泡「EH」实测），
+    # prompt 明确要求把 SFX 翻成目标语拟声词），
     # 拟声词保留只针对日文假名类。
     if not region.in_bubble and not _LATIN_WORD.search(core):
         return True
@@ -1109,7 +1105,7 @@ def is_sfx(region: Region) -> bool:
 def _white_instances(gray: np.ndarray, white_thresh: int = 205):
     """白色连通域清单（id, x, y, w, h, area），面积太小的直接丢掉。
 
-    曾经试过"距离变换 + 分水岭"把粘连气泡切成实例：实测 226ms（i3 上约 1s），
+    曾经试过"距离变换 + 分水岭"把粘连气泡切成实例：耗时约 1s，
     而且对**大幅重叠**的嵌套气泡切不开（两者之间没有明显的颈部），
     所以气泡归属改由排版关系判断（见 _typeset_together），这里只做最便宜的分组。
     """

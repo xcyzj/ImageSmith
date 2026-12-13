@@ -48,7 +48,7 @@ def _restore_orig(cur, orig, eraser, regions, cfg, prob=None, ctd_seg=None, unio
     others = (union > 0) if union is not None else None
     # 擦除时的 alpha = GaussianBlur(mask, sigma=erase_feather)，所以它改动的范围
     # 比 mask 大一圈（sigma=0.5 → 半径 2px）。恢复必须按同样的扩张范围做，
-    # 否则会留下羽化晕（实测 15 号 11397 / 24 号 13171 像素残差）。
+    # 否则会留下羽化晕。
     sigma = float(getattr(cfg, "erase_feather", 0.5) or 0.0)
     rad = max(1, int(round(3 * sigma)) + 1)
     k = np.ones((2 * rad + 1, 2 * rad + 1), np.uint8)
@@ -116,13 +116,13 @@ def _mark_art_flags(img: np.ndarray, regions: list[Region]) -> None:
     """给"整格大字 / 封面艺术字"打两个免费标记，供 `is_art_text` 快速通道用。
 
     为什么需要：`is_art_text` 的纸色判据要求"笔画缝隙里是画"（paper_share < 0.5），
-    压在**大片留白**上的艺术字会漏——30 号整格实测 paper_share 0.62，于是
-    `ああああんおああEMI OSHI!…`（OCR prob 0.89）被当正文，翻成巨型中文盖住整格。
+    压在**大片留白**上的艺术字会漏（笔画缝隙全是纸白），于是被当正文，
+    翻成巨型中文盖住整格。
 
-    两条判据（42 页 420 区实测；都不用算掩码，只读几何）：
+    两条判据（都不用算掩码，只读几何）：
 
-    ① `fs_ratio` = 行高 / 本页行高中位数。命中 8 个区，全是艺术字/拟声/作者名/logo；
-       正常台词 1.0–1.8×（27 号 9 行旁白 1.1×）。30 号漏网的 `ああ` 是 8.5×。
+    ① `fs_ratio` = 行高 / 本页行高中位数；正常台词 1.0–1.8×，
+       艺术字/拟声/作者名/logo 显著更高。
     ② `block_art` = 面积 ≥10% 页面积 且 行数 ≥6 且 行宽离散 ≥0.6。
        全库只有 30 号整格（29.9% / 20 行 / 0.67）和 t4 封面块（45.3% / 14 行 / 1.22）
        满足；t3 韩文设定页行宽离散 0.49 被挡——它必须保持可翻译。
@@ -151,7 +151,7 @@ def is_art_text(img: np.ndarray, prob: np.ndarray | None, r: Region, cfg: Config
     判据（三关都要过，宁可漏判也别把该翻译的字幕框误伤）：
     1. 文字行内部"非文字像素"不是纸（缝隙里是画，不是均匀的底）——按**行**统计再
        按像素数加权：多框条带（作者名一串白盒）行间的画面空隙不能算进去，
-       否则整条被误判（2026-11-13 封面实测）；
+       否则整条被误判；
     2. 且缝隙色散大（连"均匀深色"都不算——黑底白字的竖排条是可平涂的）；
     3. 且块面够大（max 边 >= 180px）——小字交给拟声词/贴字形路径就够了。
     开关 erase_over_art=True 时直接返回 False（恢复照擦照译）。
@@ -162,23 +162,21 @@ def is_art_text(img: np.ndarray, prob: np.ndarray | None, r: Region, cfg: Config
     # 就不是压图字——35#18（半透明气泡内的「ありがとう」）此前因 detector 把
     # 气泡判成 class 2 + in_bubble=0 被这里吞掉，整段不擦不译。
     sig = getattr(r, "sig", None) or {}
-    # 通道二（2026-11-20）：压在大片留白上的艺术字，纸色判据必漏（30 号 paper_share 0.62）。
+    # 通道二：压在大片留白上的艺术字，纸色判据必漏。
     # 两条免费几何判据，见 `_mark_art_flags`。放在气泡证据豁免**之前**——t4 那块整格
     # 艺术字 detector 给了 det_cls=1（把封面大标题当成了气泡承载体），走豁免会被放行回翻译。
     if sig.get("block_art") or float(sig.get("fs_ratio") or 0.0) >= ART_FS_RATIO:
         return True
     if sig.get("has_mask") or sig.get("det_cls") in (0, 1):
         return False
-    # 竖排、尺寸不超过正文尺度的文字不是压图艺术字（2026-11-13 09 真译实测）。
+    # 竖排、尺寸不超过正文尺度的文字不是压图艺术字。
     # 封面刊头 / 大标题是横排巨型块（maxedge 1147 / 1213），而深灰气泡台词、
     # 压图竖排台词是竖排中等块（maxedge 184–243）。方案 0 原本把它们一起判成
     # 「不擦不写」，一页 9 个区域漏译 4 个。这里只放行竖排中小块，横排艺术字不动。
     if r.direction == "v" and max(r.width, r.height) < 400:
         return False
-    # 气泡内的对白不是压图艺术字（2026-11-13 04 实测）：04 号「NO, I MEAN BECAUSE
-    # THIS PLACE IS...」（261px）和「INEV INEVITABLE.」（190px）都在气泡内，只因
-    # 尺寸过 180 就被三关判据吞成 arttext → 整段不擦不写，用户看到「气泡根本没擦」。
-    # 封面刊头/大标题的 in_bubble 是 0（压图、无气泡轮廓），不受这条影响。
+    # 气泡内的对白不是压图艺术字：只因尺寸过大就被判据吞成 arttext，
+    # 整段不擦不写。封面刊头/大标题的 in_bubble 是 0，不受这条影响。
     if r.in_bubble:
         return False
     if max(r.width, r.height) < 180:
@@ -220,8 +218,8 @@ def _field_list(r: Region, tight: bool) -> bool:
 
     两个触发信号（任一满足；都在 tight 页才生效）：
     ① 含冒号的行 ≥ FIELD_COLON_ROWS——字段表的稳定构成（t3 设定页 20 行全带
-       冒号；台词区实测零冒号，30 号 A 块 9 行连续句不受影响）；
-    ② 行数 ≥ FIELD_LINE_ROWS——覆盖没冒号的表（台词区实测上限 9 行）。
+       冒号；台词区通常没有冒号，连续句不受影响）；
+    ② 行数 ≥ FIELD_LINE_ROWS——覆盖没冒号的表。
     没冒号且行数不足的表接不住 → 退化为现状（整区一段送翻，不比现在差）。
     """
     if not tight:
@@ -239,16 +237,14 @@ def _area(rect) -> int:
 
 
 def _sanitize(regions: list[Region]) -> list[Region]:
-    """两个后处理，都是实测踩出来的：
+    """两个后处理：
 
     1. 过滤：无意义的碎片（is_meaningful / _is_interjection）与读废的区。
     2. 找不到气泡 / 气泡比文字框还小时，直接用文字框外扩，避免字号爆炸冲出画面。
 
-    ⚠️ 2026-11-22 删掉了原来的「气泡框去重」（同泡 IoU>0.8 且字符集重叠率 >0.6
-    → 丢掉文本较短的组）：36 页实测**零触发**；第一次触发（卷轴便签 `Sometimes,`
-    9 字符 vs 下一行 31 字符，7/9=0.78 命中）就把合法短行误杀——该行既没有自己的
-    擦除掩码（邻区 lama 掩码只蹭掉下半、顶部留残片），也没有译文（中文从下一行起画）。
-    真正的重复由 `merge._dedupe_lines` 按"包含度 + 文本相似度"在行级拦（4 个用例）。
+    删掉了原来的「气泡框去重」（同泡 IoU>0.8 且字符集重叠率 >0.6 → 丢掉文本
+    较短的组）：它会误杀合法短行（没有自己的擦除掩码、也没有译文）。真正的
+    重复由 `merge._dedupe_lines` 按"包含度 + 文本相似度"在行级拦。
     """
     kept: list[Region] = []
     for r in sorted(regions, key=lambda x: -len(x.source_text)):
@@ -312,7 +308,7 @@ class Pipeline:
             # 单次能到 1.6GB），它的 arena 一旦缓存就把这块钉在进程里。OCR/气泡的激活很小，
             # 关掉它们的 arena 只是白白损失速度，所以只对擦字关闭。
             # 走进程级单例：模型加载 0.4–0.6s + 首次推理 warmup 约 1.3s，按页 new 一次
-            # 就等于按页重复付（13 张实测多付 6–7s）。ONNX session.run 可重入。
+            # 就等于按页重复付。ONNX session.run 可重入。
             self._eraser = get_eraser(self.cfg.inpainter, threads=self.cfg.threads, arena=False)
         return self._eraser
 
@@ -343,9 +339,7 @@ class Pipeline:
         term_hits = self.terms.match(all_texts)
         ctx = {"image": page.image, "terms": self.terms.injection(term_hits)}
         # —— 翻译 ∥ 擦除（HY_OVERLAP=1）：翻译是等网络（GIL 已释放），擦除吃 CPU，
-        # 两者可真并行（实测 30 号 7.33s → 5.65s）。默认关闭，保持旧行为。
-        # 默认开启（2026-11-17 验收：8.35→7.35s/页；9 种失败场景逐像素等价）。
-        # `HY_NO_OVERLAP=1` 可整体关回串行（旧行为）。
+        # 两者可真并行。默认开启，IMAGESMITH_NO_OVERLAP=1 可关回串行。
         overlap = not (os.environ.get("IMAGESMITH_NO_OVERLAP")
                        or env_flag("NO_OVERLAP"))
         early: list[Region] = []
@@ -355,7 +349,7 @@ class Pipeline:
         thr = box = None
         if overlap and doing:
             # 线程要**先**起来：掩码预计算是纯 CPU，放在线程之前会把翻译推迟，
-            # 结果重叠收益被完全抵消（实测 8.35→8.49s/页，反而更慢）。
+            # 结果重叠收益被完全抵消，反而更慢。
             box = {}
 
             def _job():
@@ -369,7 +363,7 @@ class Pipeline:
             thr = threading.Thread(target=_job, daemon=True)
             thr.start()
             # 用**掩码**而不是矩形判安全区：lama 生长会让掩码超出矩形，矩形不相交
-            # 但掩码相交时，回填会把邻居已擦干净的地方还原出原文（24 号实测 6298 像素差）。
+            # 但掩码相交时，回填会把邻居已擦干净的地方还原出原文。
             pre: dict = {}
             for r in doing:
                 m, st = self.eraser._region_mask(page.image, r, cfg, prob=det_prob,
@@ -377,7 +371,7 @@ class Pipeline:
                 if m is not None:
                     pre[id(r)] = (m, st)
             # 键本来就是 id(region)，别再套一层 id()（否则"排除自己"失效，
-            # 每个区都和自己相交 → 全部 late，实测白白多算一倍掩码）。
+            # 每个区都和自己相交 → 全部 late，白白多算一倍掩码）。
             boxs = [(k, v[0]) for k, v in pre.items()]
             for r in doing:
                 if id(r) not in pre:
@@ -649,9 +643,8 @@ class Pipeline:
                     r.target_text = piece.strip()
         for r in doing:
             r.target_text = _tidy(r.target_text)
-        # Hy 待办 2：译文与原文高度相似（≥0.9）→ 翻了等于没翻，还把手写体/
-        # 艺术字换成正文体 → 保留原文。清空 target_text 后自然不擦不写
-        # （to_erase 按 target_text 过滤）。17 号「Twinue→Twinue」实测命中。
+        # 译文与原文高度相似（≥SAME_TEXT_RATIO）→ 翻了等于没翻，还把手写体/
+        # 艺术字换成正文体 → 保留原文。清空 target_text 后自然不擦不写。
         import difflib
         for r in doing:
             tr = (r.target_text or "").strip()
