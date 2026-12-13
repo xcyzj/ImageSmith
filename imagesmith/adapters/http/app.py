@@ -22,6 +22,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import os
 import queue
 import re
 import struct
@@ -633,15 +634,58 @@ def _register_openai(app: FastAPI, base: Config, gate: _Gate) -> None:
     # ------------------------------------------------------------------
     # 2) OpenAI Images：把 /v1/images/edits 当成"图片翻译"
     @app.post("/v1/images/edits")
-    async def openai_edits(
-        image: UploadFile = File(...),
-        prompt: str = Form(""),
-        mask: UploadFile | None = File(None),
-        size: str = Form("auto"),
-        response_format: str = Form("b64_json"),
-        n: int = Form(1),
-        model: str = Form("image-translate"),
-    ):
+    async def openai_edits(request: Request):
+        """OpenAI Images 兼容：multipart 为主（官方），JSON 与 image[] 作为兼容输入。"""
+        expected = os.environ.get("IMAGESMITH_API_KEY", "").strip()
+        if expected:
+            auth = (request.headers.get("authorization") or "").strip()
+            token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+            if token != expected:
+                return _error_body("invalid api key", 401, "invalid_api_key")
+
+        ctype = (request.headers.get("content-type") or "").lower()
+        prompt, model, response_format, n = "", "gpt-image-1", "b64_json", 1
+        if "application/json" in ctype:
+            try:
+                body = await request.json()
+            except Exception:  # noqa: BLE001
+                return _error_body("invalid JSON body", 400, "invalid_request")
+            prompt = str(body.get("prompt") or "")
+            model = str(body.get("model") or model)
+            response_format = str(body.get("response_format") or response_format)
+            try:
+                n = int(body.get("n") or 1)
+            except (TypeError, ValueError):
+                n = 1
+            images = body.get("images") or []
+            url = ""
+            if isinstance(images, list) and images:
+                first = images[0]
+                url = (str(first.get("image_url") or first.get("url") or "")
+                       if isinstance(first, dict) else str(first))
+            if not url.startswith("data:"):
+                return _error_body("expected images[0].image_url as data: URI",
+                                   400, "invalid_image")
+            try:
+                raw = base64.b64decode(url.split(",", 1)[1])
+            except Exception:  # noqa: BLE001
+                return _error_body("invalid base64 in image_url", 400, "invalid_image")
+        else:
+            form = await request.form()
+            prompt = str(form.get("prompt") or "")
+            model = str(form.get("model") or model)
+            response_format = str(form.get("response_format") or response_format)
+            try:
+                n = int(form.get("n") or 1)
+            except (TypeError, ValueError):
+                n = 1
+            upload = form.get("image") or form.get("image[]")
+            if upload is None:
+                return _error_body("missing image field", 400, "invalid_image")
+            try:
+                raw = _read_limited(upload) if hasattr(upload, "read") else bytes(upload)
+            except _BadRequest as exc:
+                return _error_body(str(exc), 400, "invalid_image")
         overrides: dict = {}
         # prompt 里允许塞"目标语言"的自然语言线索（例如 "translate to English"）
         low = (prompt or "").lower()
@@ -656,7 +700,6 @@ def _register_openai(app: FastAPI, base: Config, gate: _Gate) -> None:
         except UnsupportedVision as exc:
             return _error_body(str(exc), 400, "unsupported_vision")
         try:
-            raw = _read_limited(image)
             img = _decode_image(raw)
         except _BadRequest as exc:
             return _error_body(str(exc), 400, "invalid_image")
