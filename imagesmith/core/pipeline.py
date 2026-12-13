@@ -21,6 +21,7 @@ from ..thresholds import (ART_AREA_MIN, ART_FS_RATIO, ART_LINE_RATIO,
                           LOW_CONF_PROB, MASK_OVERLAP_PX, MASK_OVERLAP_RATIO,
                           SAME_TEXT_RATIO)
 from ..translators import get_translator, resolve_vision
+from ..translators.fallback import FallbackTranslator
 from .events import EventBus
 from .ir import Page, Region
 from .merge import (assign_bubbles, grow_box, in_balloon, is_sfx, label_bubbles,
@@ -288,10 +289,25 @@ class Pipeline:
     @property
     def translator(self):
         if self._translator is None:
-            self._translator = get_translator(
-                self.cfg.translator, self.cfg.translator_opts,
-                vision=resolve_vision(self.cfg))
+            # 兜底链：主源 + IMAGESMITH_TRANSLATOR_FALLBACK 里的源，前一个失败换下一个。
+            # 兜底源一律按纯文本构造（视觉档只对主源生效，避免把整页图发给不认识它的源）。
+            self._translator = self._build_translator()
         return self._translator
+
+    def _build_translator(self):
+        cfg = self.cfg
+        main = get_translator(cfg.translator, cfg.translator_opts,
+                              vision=resolve_vision(cfg))
+        names = [n.strip() for n in (cfg.translator_fallback or "").split(",") if n.strip()]
+        if not names:
+            return main
+        chain = [main]
+        for name in names:
+            try:
+                chain.append(get_translator(name, cfg.translator_opts, vision=False))
+            except Exception as exc:  # noqa: BLE001 - 配错一个源不该让整页失败
+                log.warning("fallback translator %s unavailable: %s", name, exc)
+        return FallbackTranslator(chain) if len(chain) > 1 else main
 
     @property
     def bubble(self):

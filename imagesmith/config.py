@@ -44,6 +44,9 @@ class Config:
 
     # --- 翻译 ---
     translator: str = "baidu"          # baidu / chatgpt / deepseek / ... / none
+    # 兜底翻译源（逗号分隔）：主源失败（异常 / 整批全空）就按顺序换下一个。
+    # 环境变量 IMAGESMITH_TRANSLATOR_FALLBACK=aliyun,deepl
+    translator_fallback: str = ""
     translator_opts: dict[str, Any] | None = None
     # 视觉（把整页图一起发给多模态模型）三态：
     #   None  = 跟着配置走——该厂商配了 VISION_MODEL 就默认发图（ComicRead 不会请求图片，
