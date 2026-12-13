@@ -1153,8 +1153,7 @@ def _render_region(ctx: _RenderCtx, item: tuple) -> None:
     # （全局放宽、未验证），所以保留局部规则而不是全局特例。
     # 收缩循环**默认关闭**：触发时几乎全是第一轮就坏格，缩到下限也救不了
     # 可读性，纯损失。`IMAGESMITH_SHRINK=1` 可开回来做 A/B。
-    _shrink_on = (env_flag("SHRINK")
-                  and not env_flag("NO_SHRINK"))
+    _shrink_on = env_flag("SHRINK")
     while size_now > max(8, floor) and _shrink_on:
         bad = sum(
             1

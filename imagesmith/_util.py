@@ -27,22 +27,14 @@ def get_path(d: Any, path: str) -> Any:
 
 
 def env_flag(name: str) -> bool:
-    """读布尔开关：`IMAGESMITH_<name>` 优先，旧名 `HY_<name>` 兼容。"""
+    """读布尔开关：环境变量 `IMAGESMITH_<name>`。"""
     import os
 
-    for prefix in ("IMAGESMITH_", "HY_"):
-        v = os.environ.get(prefix + name)
-        if v is not None:
-            return to_bool(v)
-    return False
+    return to_bool(os.environ.get("IMAGESMITH_" + name, ""))
 
 
 def env_str(name: str) -> str:
-    """读字符串开关：`IMAGESMITH_<name>` 优先，旧名 `HY_<name>` 兼容。"""
+    """读字符串开关：环境变量 `IMAGESMITH_<name>`。"""
     import os
 
-    for prefix in ("IMAGESMITH_", "HY_"):
-        v = os.environ.get(prefix + name)
-        if v is not None:
-            return v
-    return ""
+    return os.environ.get("IMAGESMITH_" + name, "")
