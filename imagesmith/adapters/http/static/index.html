@@ -1,0 +1,1227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ImageSmith</title>
+<style>
+:root{--ink:#334155;--ink2:#1e293b;--muted:#94a3b8;--line:#e2e8f0;--accent:#2563eb}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#eef1f6;color:var(--ink);font:15px/1.5 system-ui,"Segoe UI","Microsoft YaHei",sans-serif;padding:26px 18px 40px}
+.card{position:relative;max-width:1380px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(16,24,40,.08),0 1px 2px rgba(16,24,40,.04);padding:34px 44px 30px}
+h1{margin:0;text-align:center;font-size:31px;font-weight:500;color:#3b4759;letter-spacing:.3px}
+.sub{margin:6px 0 0;text-align:center;font-size:13px;color:var(--muted)}
+/* 右上角：语言切换 + 设置气泡 */
+.topbar{position:absolute;top:16px;right:18px;display:flex;align-items:center;gap:6px}
+.tbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;min-width:30px;padding:0 8px;border:1px solid transparent;border-radius:7px;background:transparent;color:#8b99ad;font:inherit;font-size:12.5px;cursor:pointer}
+.tbtn:hover{background:#f1f5f9;color:#475569}
+.tbtn[aria-expanded=true]{background:#eef2ff;color:var(--accent)}
+.tbtn svg{width:18px;height:18px}
+.pop{position:absolute;top:54px;right:18px;width:268px;padding:12px 14px 13px;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 10px 30px rgba(16,24,40,.14);z-index:30;text-align:left}
+.pop[hidden]{display:none}
+.pop-title{margin:0 0 8px;font-size:12px;letter-spacing:.4px;color:#9aa8ba}
+.pop-row{display:flex;align-items:flex-start;gap:9px;cursor:pointer;padding:2px 0}
+.pop-row[hidden]{display:none}
+.pop-row input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--accent);cursor:pointer;flex:0 0 auto}
+.pop-row.disabled{opacity:.55;cursor:not-allowed}
+.pop-row.disabled input{cursor:not-allowed}
+.pop-row b{display:block;font-weight:500;font-size:13.5px;color:var(--ink2)}
+.pop-row i{display:block;font-style:normal;font-size:11.5px;line-height:1.45;color:#9aa8ba;margin-top:2px}
+.pop-sep{height:1px;background:#eef1f6;margin:11px 0 10px}
+.pop-btn{width:100%;padding:6px 10px;border:1px solid #d7dde7;background:#fff;border-radius:7px;font:inherit;font-size:12.5px;color:#64748b;cursor:pointer}
+.pop-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.pop-btn:disabled{opacity:.45;cursor:not-allowed}
+/* 参数区：控件由 /v1/capabilities 动态生成，这里只管样式；整块居中 */
+.params{max-width:1380px;margin:24px auto 0;padding:0 16px}
+/* 默认页（高级选项关）：只有图标 + 值，居中 */
+.brow{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 26px;margin:6px auto 0;max-width:820px}
+.bfield{display:flex;align-items:center;gap:5px;padding:3px 7px;border-radius:8px;color:var(--muted);min-width:0}
+.bfield:hover{background:#f6f8fc}
+.bfield .picon{display:inline-flex;color:#8b9aae}
+.bfield .picon svg{width:18px;height:18px}
+.bfield select,.bfield input[type=number]{border:0;border-bottom:1px solid #d7dde7;background:transparent;color:var(--ink);font:inherit;font-size:14px;padding:4px 2px;outline:none;cursor:pointer}
+.bfield select{min-width:56px}
+.bfield input[type=number]{width:72px;text-align:center;cursor:text}
+.bfield select:focus,.bfield input:focus{border-bottom-color:var(--accent)}
+.bfield .unit{font-size:12px;color:var(--muted);margin-left:-2px}
+.bfield input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;border:0}
+.bfield.unavailable select{color:#b6c0cd}
+/* 高级页（高级选项开）：右边对齐的标签 + 左对齐的控件，整块居中 */
+.form-grid{max-width:1380px;margin:12px auto 0;padding:0 18px}
+.fsec{margin-top:18px}
+.fsec:first-child{margin-top:0}
+.fsec-title{font-size:12.5px;font-weight:600;color:#8b9aae;letter-spacing:.3px;text-align:left;margin:0 0 8px;padding-left:2px}
+.fsec-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(224px,1fr));gap:12px 24px;align-items:start}
+.form-row{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0}
+.form-row .plabel{text-align:left;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.form-row .fctl{display:flex;align-items:center;gap:6px;min-width:0}
+.form-row select,.form-row input[type=number]{width:100%;max-width:230px;border:1px solid #d7dde7;border-radius:7px;background:#fff;color:var(--ink);font:inherit;font-size:13px;padding:5px 8px;outline:none}
+.form-row select{cursor:pointer}
+.form-row input[type=number]{max-width:120px}
+.form-row select:focus,.form-row input:focus{border-color:var(--accent)}
+.form-row input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+.form-row .unit{font-size:11.5px;color:var(--muted)}
+.form-row .fhint{font-size:11.5px;line-height:1.35;color:#a3b0c2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.form-row.unavailable select{color:#b6c0cd}
+.params-foot{display:flex;align-items:center;justify-content:center;gap:12px;margin:18px 0 0;font-size:12.5px;color:#a9b6c7;flex-wrap:wrap;text-align:center}
+.params-foot .dirty{color:#2563eb}
+details.fsec summary{cursor:pointer;font-size:12.5px;font-weight:600;color:#8b9aae;letter-spacing:.3px;text-align:left;list-style:none;margin-bottom:8px}
+details.fsec summary::-webkit-details-marker{display:none}
+details.fsec summary:before{content:"▸ "}
+details.fsec[open] summary:before{content:"▾ "}
+.drop{margin-top:26px;border:2px dashed #d5dbe6;border-radius:12px;padding:64px 20px 56px;text-align:center;transition:border-color .15s,background .15s;cursor:pointer}
+.drop.drag{border-color:var(--accent);background:#f5f8ff}
+.drop svg{width:40px;height:40px;color:#94a3b8;margin-bottom:14px}
+.drop-title{margin:0;font-size:16px;color:#8b9bb1}
+.drop-sub{margin:6px 0 0;font-size:13px;color:#a9b6c7}
+.drop-actions{display:flex;gap:12px;justify-content:center;margin-top:24px}
+.btn{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:8px;padding:10px 18px;font:inherit;font-size:14px;color:#fff;cursor:pointer;transition:filter .15s}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:saturate(.35)}
+.blabel{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.blabel svg{display:block;width:16px;height:16px;margin-top:auto;margin-bottom:auto}
+.btn.blue{background:#2563eb}.btn.purple{background:#7c3aed}.btn.green{background:#16a34a}.btn.red{background:#dc2626}.btn.ghost{background:#64748b}
+.btn.sm{padding:7px 14px;font-size:13px;border-radius:7px}
+.note{margin:16px 0 0;text-align:center;font-size:12.5px;color:#a9b6c7}
+.note a{color:#6b8fd6}
+section{margin-top:26px;border-top:1px solid #eef1f6;padding-top:20px}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h2{margin:0;font-size:17px;font-weight:600;color:var(--ink2)}
+h2 .n{font-weight:400;color:#94a3b8}
+.btns{display:flex;gap:9px;flex-wrap:wrap}
+.empty{padding:44px 10px 32px;text-align:center;color:#a9b6c7}
+.empty svg{width:30px;height:30px;color:#c3ccd9;margin-bottom:10px}
+.empty p{margin:0;font-size:14px}
+.empty span{font-size:12.5px;color:#bfc9d6}
+.queue{display:flex;flex-direction:column}
+.q-item{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid #f1f5f9}
+.q-item:last-child{border-bottom:0}
+.q-thumb{width:46px;height:46px;border-radius:6px;object-fit:cover;background:#f1f5f9;border:1px solid var(--line);flex:0 0 auto}
+.q-main{flex:1;min-width:0}
+.q-name{font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-stage{font-size:12.5px;color:var(--muted);margin-top:2px}
+.q-stage.err{color:#dc2626}
+.bar{height:3px;background:#eef2f7;border-radius:2px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.q-x{border:0;background:transparent;color:#c3ccd9;font-size:15px;cursor:pointer;padding:4px 8px;border-radius:6px}
+.q-x:hover{background:#f1f5f9;color:#64748b}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;margin-top:16px}
+.r-card{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff;cursor:pointer;transition:box-shadow .15s}
+.r-card:hover{box-shadow:0 4px 14px rgba(16,24,40,.10)}
+.r-pair{display:grid;grid-template-columns:1fr 1fr;background:#f8fafc}
+.r-pair img{width:100%;height:150px;object-fit:cover;display:block}
+.r-meta{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:12.5px;color:#64748b}
+.r-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.r-meta a{color:var(--accent);text-decoration:none;font-size:12.5px}
+.foot{margin:22px 0 0;text-align:center;font-size:12px;color:#a9b6c7}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:26px;z-index:50}
+.modal[hidden]{display:none}
+.modal-box{background:#fff;border-radius:12px;width:min(1000px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid #eef1f6;font-size:14px}
+.modal-head .name{font-weight:600;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.compare{position:relative;height:min(66vh,720px);background:#f8fafc;user-select:none}
+.compare img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.compare .lbl{position:absolute;top:10px;font-size:11.5px;background:rgba(15,23,42,.6);color:#fff;padding:2px 8px;border-radius:10px}
+.compare .lbl.l{left:12px}.compare .lbl.r{right:12px}
+.compare input[type=range]{position:absolute;left:12%;width:76%;bottom:14px;accent-color:#2563eb;cursor:ew-resize}
+.modal-foot{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-top:1px solid #eef1f6;font-size:13px;color:#64748b}
+@media (max-width:760px){.card{padding:26px 18px}.r-pair img{height:110px}.compare{height:52vh}.topbar{top:10px;right:10px}.pop{right:10px;top:46px}}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="topbar">
+    <button class="tbtn" id="langBtn" type="button">EN</button>
+    <button class="tbtn" id="gearBtn" type="button" aria-expanded="false" aria-controls="pop">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09a1.7 1.7 0 00-1.11-1.55 1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.7 1.7 0 00.34-1.87 1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09a1.7 1.7 0 001.55-1.11 1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06a1.7 1.7 0 001.87.34H9a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.55 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06a1.7 1.7 0 00-.34 1.87V9a1.7 1.7 0 001.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg>
+    </button>
+  </div>
+
+  <div class="pop" id="pop" hidden>
+    <p class="pop-title" id="popTitle"></p>
+    <label class="pop-row">
+      <input type="checkbox" id="advToggle">
+      <span><b id="advLabel"></b><i id="advHint"></i></span>
+    </label>
+    <label class="pop-row" id="visionRow">
+      <input type="checkbox" id="visionToggle">
+      <span><b id="visionLabel"></b><i id="visionHint"></i></span>
+    </label>
+    <div class="pop-sep"></div>
+    <button class="pop-btn" id="resetParams" type="button"></button>
+  </div>
+
+  <h1>ImageSmith</h1>
+  <p class="sub" id="subtitle"></p>
+
+  <!-- 参数控件由脚本按 GET /v1/capabilities 渲染；页面里不写死任何选项或默认值 -->
+  <div class="params" id="paramArea"></div>
+
+  <div class="drop" id="drop">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 16V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+    <p class="drop-title" id="dropTitle"></p>
+    <p class="drop-sub" id="dropSub"></p>
+    <div class="drop-actions">
+      <button class="btn blue" id="pickFiles" type="button">
+        <span class="blabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span id="pickFilesLabel"></span></span>
+      </button>
+      <button class="btn purple" id="pickFolder" type="button">
+        <span class="blabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 11h18"/></svg><span id="pickFolderLabel"></span></span>
+      </button>
+    </div>
+    <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple hidden>
+    <input id="dirInput" type="file" webkitdirectory multiple hidden>
+  </div>
+
+  <p class="note" id="note"></p>
+
+  <section>
+    <div class="sec-head">
+      <h2><span id="queueTitle"></span> <span class="n" id="qCount">(0)</span></h2>
+      <div class="btns">
+        <button class="btn red sm" id="skipBtn" type="button" disabled></button>
+        <button class="btn green sm" id="clearBtn" type="button"></button>
+      </div>
+    </div>
+    <div class="queue" id="queueBox"></div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2><span id="resultsTitle"></span> <span class="n" id="rCount">(0)</span></h2>
+      <div class="btns">
+        <button class="btn blue sm" id="galleryBtn" type="button" disabled></button>
+        <button class="btn green sm" id="syncBtn" type="button"></button>
+        <button class="btn blue sm" id="refreshBtn" type="button"></button>
+      </div>
+    </div>
+    <div class="grid" id="resultBox"></div>
+  </section>
+
+  <p class="foot" id="foot"></p>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <span class="name" id="mName">—</span>
+      <div class="btns">
+        <a class="btn blue sm" id="mDownload" download></a>
+        <button class="btn ghost sm" id="mClose" type="button"></button>
+      </div>
+    </div>
+    <div class="compare" id="compare">
+      <img id="mBefore" alt="">
+      <img id="mAfter" alt="">
+      <span class="lbl l" id="mBeforeLbl"></span><span class="lbl r" id="mAfterLbl"></span>
+      <input type="range" id="mSlider" min="0" max="100" value="50">
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost sm" id="mPrev" type="button"></button>
+      <span id="mIdx">1 / 1</span>
+      <button class="btn ghost sm" id="mNext" type="button"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var STAGES = ['detection', 'ocr', 'textline_merge', 'translating', 'mask-generation', 'inpainting', 'rendering'];
+  var CAPS_URL = '/v1/capabilities';
+  var DIFF_KEY = 'imagesmith.ui.diff.v1';       // 只存改动项
+  var LANG_KEY = 'imagesmith.ui.lang';          // zh / en
+  var ADV_KEY = 'imagesmith.ui.advanced';       // '1' / '0'
+  var VISION_ON_KEY = 'imagesmith.ui.visionon';   // '1' = 用户主动勾选视觉，下发改动 vision:true
+  var MAX_BYTES = 32 * 1024 * 1024;             // 由 capabilities.limits 覆盖
+
+  var $ = function (id) { return document.getElementById(id); };
+  var queue = [];
+  var results = [];
+  var running = false;
+  var seq = 0;
+  var caps = null;
+  var diff = { schema_version: 0, values: {} };
+  var defaults = {};
+  var state = { lang: 'zh', advanced: false, visionOn: false };
+  var lastHealth = null;
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  /* ------------------------------ 文案 ------------------------------ */
+  var I18N = {
+    zh: {
+      subtitle: '图像文字翻译 · 漫画 / 条漫 / 游戏截图 / 说明书 / 海报',
+      settings: '设置',
+      advanced: '高级选项',
+      advancedHint: '显示全部分组参数（检测、擦字、气泡、排版、性能）',
+      vision: '使用图片（视觉直译）',
+      visionOnHint: '当前视觉模型 {m}：看图纠正 OCR 后再翻译',
+      visionOffHint: '已关闭：本次只发文字，翻译走文本模型',
+      visionNoModel: '该翻译器未配置视觉模型（IMAGESMITH_{id}_VISION_MODEL）',
+      reset: '重置参数',
+      resetTip: '清空本地改动，回到服务端默认值',
+      dropTitle: '粘贴图片、点击选择多张，或拖到这里',
+      dropSub: '支持多选（Ctrl/Cmd + 点选）与整个文件夹',
+      pickFiles: '选择多张图片',
+      pickFolder: '选择文件夹',
+      noteP1: '参数默认值来自服务端（GET ',
+      noteP2: '）；页面只记住你改过的项，未改的不下发。服务地址：',
+      apiDocs: '接口文档',
+      health: '健康检查',
+      queue: '翻译队列',
+      skip: '跳过当前',
+      clear: '清除已完成',
+      qEmpty: '队列为空',
+      qEmptySub: '上传图片后会自动开始翻译',
+      results: '翻译结果',
+      gallery: '画廊',
+      sync: '同步结果',
+      refresh: '刷新',
+      rEmpty: '还没有结果',
+      rEmptySub: '翻译完成后会出现在这里',
+      before: '原文',
+      after: '译文',
+      download: '下载 PNG',
+      close: '关闭',
+      prev: '上一张',
+      next: '下一张',
+      paramsLoading: '正在读取服务端参数…',
+      paramsFail: '无法读取服务端参数（/v1/capabilities）：本次不发送任何参数，完全使用服务端默认值。',
+      paramBase: '参数默认值来自服务端（/v1/capabilities）',
+      dirty: ' · 已修改 {n} 项，只下发这些',
+      clean: ' · 未改动，本次使用服务端默认值',
+      advancedGroup: '（一般不用改）',
+      key: '键',
+      mmt: 'MMT',
+      queued: '排队中',
+      waiting: '排队中，前面还有任务',
+      waitingInstance: '等待实例',
+      running: '翻译中',
+      cancelled: '已取消',
+      done: '完成',
+      failed: '失败',
+      removeOrCancel: '移除/取消',
+      retry: '重试',
+      tooBig: '文件超过 32MB 上限',
+      noConn: '无法连接服务',
+      connecting: '正在连接服务…',
+      ready: '服务就绪',
+      queueWord: '队列',
+      waitingWord: '等待',
+      memoryWord: '内存',
+      degraded: '⚠ 未配置翻译密钥：译文可能为空（输出等于原图）',
+      syncOff: '服务端未开启调试端点（save_debug: true 或 --debug），无法同步历史结果',
+      syncNeed: '同步结果需要服务端开启 save_debug（config: save_debug: true）',
+      syncFail: '同步失败：',
+      files: '张',
+      stages: {
+        detection: '检测文字', ocr: '识别文字', textline_merge: '合并文本行',
+        translating: '翻译', 'mask-generation': '生成掩码',
+        inpainting: '擦除原文', rendering: '排版'
+      }
+    },
+    en: {
+      subtitle: 'Image text translation · manga / webtoon / game screenshots / manuals / posters',
+      settings: 'Settings',
+      advanced: 'Advanced options',
+      advancedHint: 'Show every parameter group (detection, erasing, bubbles, typesetting, performance)',
+      vision: 'Use the page image (vision)',
+      visionOnHint: 'Vision model {m}: reads the page to fix OCR, then translates',
+      visionOffHint: 'Off: this run sends text only and uses the text model',
+      visionNoModel: 'No vision model configured for this translator (IMAGESMITH_{id}_VISION_MODEL)',
+      reset: 'Reset parameters',
+      resetTip: 'Clear local changes and fall back to the server defaults',
+      dropTitle: 'Paste images, click to select several, or drag them here',
+      dropSub: 'Multi-select with Ctrl/Cmd + click, or pick a whole folder',
+      pickFiles: 'Select images',
+      pickFolder: 'Select folder',
+      noteP1: 'Defaults come from the server (GET ',
+      noteP2: '); this page only remembers what you changed and sends just those keys. Endpoints: ',
+      apiDocs: 'API docs',
+      health: 'health check',
+      queue: 'Translation queue',
+      skip: 'Skip current',
+      clear: 'Clear finished',
+      qEmpty: 'Queue is empty',
+      qEmptySub: 'Translation starts automatically once you upload an image',
+      results: 'Translation results',
+      gallery: 'Gallery',
+      sync: 'Sync results',
+      refresh: 'Refresh',
+      rEmpty: 'No results yet',
+      rEmptySub: 'Translated pages will show up here',
+      before: 'Original',
+      after: 'Translated',
+      download: 'Download PNG',
+      close: 'Close',
+      prev: 'Previous',
+      next: 'Next',
+      paramsLoading: 'Reading server parameters…',
+      paramsFail: 'Could not read /v1/capabilities: this run sends no parameters at all and uses the server defaults.',
+      paramBase: 'Defaults come from the server (/v1/capabilities)',
+      dirty: ' · {n} changed, only these are sent',
+      clean: ' · unchanged, this run uses the server defaults',
+      advancedGroup: ' (rarely changed)',
+      key: 'key',
+      mmt: 'MMT',
+      queued: 'Queued',
+      waiting: 'Queued, waiting for a free slot',
+      waitingInstance: 'Waiting for an instance',
+      running: 'Translating',
+      cancelled: 'Cancelled',
+      done: 'Done',
+      failed: 'Failed',
+      removeOrCancel: 'Remove / cancel',
+      retry: 'Retry',
+      tooBig: 'File exceeds the 32MB limit',
+      noConn: 'Cannot reach the service',
+      connecting: 'Connecting…',
+      ready: 'Service ready',
+      queueWord: 'queue',
+      waitingWord: 'waiting',
+      memoryWord: 'memory',
+      degraded: '⚠ No translation credentials: output may equal the original image',
+      syncOff: 'Debug endpoints are off (save_debug: true or --debug), cannot sync history',
+      syncNeed: 'Syncing needs save_debug enabled on the server (config: save_debug: true)',
+      syncFail: 'Sync failed: ',
+      files: 'files',
+      stages: {
+        detection: 'Detecting text', ocr: 'Reading text', textline_merge: 'Merging lines',
+        translating: 'Translating', 'mask-generation': 'Building mask',
+        inpainting: 'Erasing source', rendering: 'Typesetting'
+      }
+    }
+  };
+
+  function t(key) {
+    var pack = I18N[state.lang] || I18N.zh;
+    var v = pack[key];
+    if (v == null) v = (I18N.zh[key] != null ? I18N.zh[key] : key);
+    return v;
+  }
+  function stageName(s) {
+    var map = (I18N[state.lang] || I18N.zh).stages;
+    return (map && map[s]) || s;
+  }
+  function plabel(p) { return state.lang === 'en' && p.label_en ? p.label_en : p.label; }
+  function phint(p) { return state.lang === 'en' && p.hint_en ? p.hint_en : p.hint; }
+  function cLabel(c) { return state.lang === 'en' && c.label_en ? c.label_en : c.label; }
+  function capLabel(item) { return state.lang === 'en' && item.label_en ? item.label_en : item.label; }
+  function capReason(item) { return state.lang === 'en' && item.reason_en ? item.reason_en : item.reason; }
+  function gLabel(g) { return state.lang === 'en' && g.label_en ? g.label_en : g.label; }
+
+  /* ------------------------------ 参数 ------------------------------
+     服务端默认值是唯一初始值：GET /v1/capabilities 返回声明表（类型/范围/枚举/
+     标签/MMT 键名/默认值/basic）。页面只保存"用户改过的项"（diff），没改的键
+     不下发，所以服务端改默认值后，刷新页面自动跟随；重置按钮 = 清空 diff。 */
+  function loadDiff() {
+    try {
+      var raw = localStorage.getItem(DIFF_KEY);
+      var got = raw ? JSON.parse(raw) : null;
+      if (got && got.values && typeof got.values === 'object') {
+        diff = { schema_version: got.schema_version || 0, values: got.values };
+      }
+    } catch (e) { /* 坏数据直接忽略 */ }
+  }
+
+  function saveDiff() {
+    try {
+      if (!Object.keys(diff.values).length) localStorage.removeItem(DIFF_KEY);
+      else localStorage.setItem(DIFF_KEY, JSON.stringify({
+        schema_version: diff.schema_version, values: diff.values
+      }));
+    } catch (e) { /* 隐私模式等写不了，忽略 */ }
+  }
+
+  function loadPrefs() {
+    try {
+      var lang = localStorage.getItem(LANG_KEY);
+      if (lang === 'zh' || lang === 'en') state.lang = lang;
+      state.advanced = localStorage.getItem(ADV_KEY) === '1';
+      state.visionOn = localStorage.getItem(VISION_ON_KEY) === '1';
+    } catch (e) { /* ignore */ }
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(LANG_KEY, state.lang);
+      localStorage.setItem(ADV_KEY, state.advanced ? '1' : '0');
+      if (state.visionOn) localStorage.setItem(VISION_ON_KEY, '1');
+      else localStorage.removeItem(VISION_ON_KEY);
+    } catch (e) { /* ignore */ }
+  }
+
+  function indexParams() {
+    defaults = {};
+    if (!caps) return;
+    caps.groups.forEach(function (g) {
+      g.params.forEach(function (p) { defaults[p.key] = p.default; });
+    });
+  }
+
+  function paramValue(key) {
+    return Object.prototype.hasOwnProperty.call(diff.values, key) ? diff.values[key] : defaults[key];
+  }
+
+  function sameValue(a, b) {
+    if (typeof a === 'number' || typeof b === 'number') return Number(a) === Number(b);
+    if (typeof a === 'boolean' || typeof b === 'boolean') return !!a === !!b;
+    return String(a) === String(b);
+  }
+
+  function setParam(key, value) {
+    if (sameValue(value, defaults[key])) delete diff.values[key];
+    else diff.values[key] = value;
+    saveDiff();
+    if (key === 'translator') renderVisionRow();
+    renderParamState();
+  }
+
+  function capabilityFor(paramKey, value) {
+    if (!caps) return null;
+    var list = paramKey === 'translator' ? caps.translators
+      : paramKey === 'inpainter' ? caps.inpainters : null;
+    if (!list) return null;
+    return list.filter(function (x) { return x.id === value; })[0] || null;
+  }
+
+  function applyServerRules() {
+    /* 服务端可能删了参数、改了枚举、缩了范围：按声明表清洗旧 diff，
+       清掉的项回到服务端默认，不静默保留一个服务端不认识的设置。 */
+    if (!caps) return;
+    if (diff.schema_version !== caps.schema_version) {
+      diff.values = {};
+      diff.schema_version = caps.schema_version;
+      saveDiff();
+      return;
+    }
+    var keep = {};
+    Object.keys(diff.values).forEach(function (key) {
+      var p = null;
+      caps.groups.forEach(function (g) {
+        g.params.forEach(function (x) { if (x.key === key) p = x; });
+      });
+      if (!p) return;
+      var v = diff.values[key];
+      if (p.kind === 'enum') {
+        var ok = p.choices.some(function (c) { return c.value === v; });
+        if (ok) keep[key] = v;
+      } else if (p.kind === 'bool') {
+        keep[key] = !!v;
+      } else {
+        var n = Number(v);
+        if (isFinite(n)) {
+          if (p.min != null) n = Math.max(p.min, n);
+          if (p.max != null) n = Math.min(p.max, n);
+          keep[key] = p.kind === 'int' ? Math.round(n) : n;
+        }
+      }
+    });
+    diff.values = keep;
+    diff.schema_version = caps.schema_version;
+    saveDiff();
+  }
+
+  function buildConfig() {
+    /* 只发改动项：未改的键服务端用自己的默认值，所以服务端升级默认值后
+       老页面/老设置不会把它盖回去。 */
+    var cfg = Object.assign({}, diff.values);
+    /* 视觉由翻译器档位表达（deepseek 纯文本 / deepseek-vision 强制看图）。
+       只有用户在设置里主动勾选"使用图片"时，才对纯文本档显式下发 vision:true。 */
+    var cap = translatorCap();
+    if (state.visionOn && cap && cap.vision && !cap.vision_forced) cfg.vision = true;
+    return cfg;
+  }
+
+  /* 常用参数图标：默认页只显示「图标 + 值」，参数名进 tooltip */
+  var ICONS = {
+    translator: '<path d="M3 6h9M7.5 6v1.3c0 2.6-1.7 4.8-3.9 5.9M5.6 9.4c.9 1.7 2.3 3 4 3.9"/><path d="M13.4 19l3.1-7.6 3.1 7.6M14.5 16.6h4"/>',
+    target_lang: '<circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4M12 3.8c2.2 2.3 3.3 5.1 3.3 8.2s-1.1 5.9-3.3 8.2c-2.2-2.3-3.3-5.1-3.3-8.2s1.1-5.9 3.3-8.2z"/>',
+    detection_limit: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M8 9h8M8 12.5h5M8 16h7"/>',
+    box_threshold: '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.6"/><path d="M8.5 15.5l2.4-6 2.4 6M9.4 13.4h3.1"/>',
+    unclip_ratio: '<path d="M4 9V5.5h3.5M20 9V5.5h-3.5M4 15v3.5h3.5M20 15v3.5h-3.5"/><path d="M9 12h6"/>',
+    inpainter: '<path d="M15.5 4.5l4 4-9.6 9.6-4-4z"/><path d="M6.6 14.6l-2 4.8 4.8-2"/>',
+    inpaint_max_edge: '<path d="M8 20H5a1.5 1.5 0 01-1.5-1.5V16M16 4h3a1.5 1.5 0 011.5 1.5V8M4 8V5.5A1.5 1.5 0 015.5 4H8M20 16v2.5a1.5 1.5 0 01-1.5 1.5H16"/><path d="M8.2 15.6l7.4-7.4"/>',
+    font_size_readable: '<path d="M3.5 18l5-12 5 12M5.4 13.6h6.2"/><path d="M14.5 18l3-7 3 7M15.6 15.6h3.8"/>'
+  };
+
+  function svgIcon(key) {
+    var d = ICONS[key];
+    if (!d) return null;
+    var box = el('span', 'picon');
+    box.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" ' +
+      'stroke-linejoin="round">' + d + '</svg>';
+    return box;
+  }
+
+  function fieldTitle(p) {
+    var title = phint(p) || plabel(p);
+    title += '｜' + t('key') + ' ' + p.key;
+    if (p.mmt && p.mmt.length) title += '（' + t('mmt') + ': ' + p.mmt.join(' / ') + '）';
+    return title;
+  }
+
+  function makeControl(p, host) {
+    var v = paramValue(p.key);
+    if (p.kind === 'enum') {
+      var sel = document.createElement('select');
+      p.choices.forEach(function (c) {
+        var o = document.createElement('option');
+        o.value = c.value;
+        var cap = capabilityFor(p.key, c.value);
+        /* 不可用的项直接不出现（以前是置灰 + "（不可用）"）。唯一的例外是
+           当前生效值：它即使不可用也要留下，否则下拉框会显示一个并非实际
+           配置的选项，用户看到的和发出去的就不是一回事了。 */
+        if (cap && !cap.available && c.value !== v) return;
+        o.textContent = cLabel(c);
+        if (cap && !cap.available) o.title = capReason(cap) || '';
+        sel.appendChild(o);
+      });
+      sel.value = v;
+      var capNow = capabilityFor(p.key, v);
+      if (capNow && !capNow.available) {
+        host.classList.add('unavailable');
+        host.title += '｜' + capReason(capNow);
+      }
+      sel.addEventListener('change', function () { setParam(p.key, sel.value); });
+      return sel;
+    }
+    if (p.kind === 'bool') {
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!v;
+      cb.addEventListener('change', function () { setParam(p.key, cb.checked); });
+      return cb;
+    }
+    var num = document.createElement('input');
+    num.type = 'number';
+    if (p.min != null) num.min = p.min;
+    if (p.max != null) num.max = p.max;
+    if (p.step != null) num.step = p.step;
+    num.value = v;
+    num.addEventListener('input', function () {
+      if (num.value === '') return;
+      var n = Number(num.value);
+      if (!isFinite(n)) return;
+      setParam(p.key, p.kind === 'int' ? Math.round(n) : n);
+    });
+    num.addEventListener('blur', function () {
+      /* 出框时夹到声明范围，并让输入框显示真正生效的值 */
+      var n = Number(num.value);
+      if (!isFinite(n)) { num.value = paramValue(p.key); return; }
+      if (p.min != null) n = Math.max(p.min, n);
+      if (p.max != null) n = Math.min(p.max, n);
+      n = p.kind === 'int' ? Math.round(n) : n;
+      num.value = n;
+      setParam(p.key, n);
+    });
+    return num;
+  }
+
+  /* form=false：默认页，只有图标 + 值（参数名放 tooltip）；form=true：高级页，右侧对齐的标签 + 控件 */
+  function buildField(p, form) {
+    var wrap = el('label', form ? 'form-row' : 'bfield');
+    wrap.title = fieldTitle(p);
+    wrap.setAttribute('aria-label', plabel(p));
+    if (form) {
+      wrap.appendChild(el('span', 'plabel', plabel(p)));
+    } else {
+      var ic = svgIcon(p.key);
+      if (ic) wrap.appendChild(ic);
+    }
+    var box = el('span', form ? 'fctl' : null);
+    box.appendChild(makeControl(p, wrap));
+    if (p.unit && p.kind !== 'bool') box.appendChild(el('span', 'unit', p.unit));
+    wrap.appendChild(box);
+    if (form) {
+      var hint = phint(p);
+      if (hint) wrap.appendChild(el('span', 'fhint', hint));
+    }
+    return wrap;
+  }
+
+  function renderParamState() {
+    var msg = $('paramState');
+    var reset = $('resetParams');
+    var n = Object.keys(diff.values).length;
+    if (msg) {
+      msg.textContent = '';
+      msg.appendChild(el('span', null, t('paramBase')));
+      if (n) msg.appendChild(el('span', 'dirty', t('dirty').replace('{n}', n)));
+      else msg.appendChild(el('span', null, t('clean')));
+    }
+    if (reset) {
+      reset.disabled = n === 0;
+      reset.title = t('resetTip');
+    }
+  }
+
+  function renderBasic(area) {
+    var row = el('div', 'brow');
+    caps.groups.forEach(function (g) {
+      g.params.forEach(function (p) { if (p.basic) row.appendChild(buildField(p, false)); });
+    });
+    area.appendChild(row);
+  }
+
+  function renderGroups(area) {
+    var grid = el('div', 'form-grid');
+    caps.groups.forEach(function (g) {
+      if (g.id === 'advanced') {
+        var det = el('details', 'fsec');
+        det.appendChild(el('summary', 'fsec-title', gLabel(g) + t('advancedGroup')));
+        var dbody = el('div', 'fsec-body');
+        g.params.forEach(function (p) { dbody.appendChild(buildField(p, true)); });
+        det.appendChild(dbody);
+        grid.appendChild(det);
+        return;
+      }
+      var sec = el('section', 'fsec');
+      sec.appendChild(el('div', 'fsec-title', gLabel(g)));
+      var body = el('div', 'fsec-body');
+      g.params.forEach(function (p) { body.appendChild(buildField(p, true)); });
+      sec.appendChild(body);
+      grid.appendChild(sec);
+    });
+    area.appendChild(grid);
+  }
+
+  function renderParams() {
+    var area = $('paramArea');
+    area.textContent = '';
+    if (!caps) {
+      area.appendChild(el('p', 'params-foot', t('paramsFail')));
+      return;
+    }
+    if (state.advanced) renderGroups(area);
+    else renderBasic(area);
+    renderVisionRow();
+    var foot = el('p', 'params-foot');
+    var st = el('span');
+    st.id = 'paramState';
+    foot.appendChild(st);
+    area.appendChild(foot);
+    renderParamState();
+  }
+
+  function translatorCap() {
+    if (!caps) return null;
+    var id = paramValue('translator');
+    var list = caps.translators || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function visionUsable() {
+    var cap = translatorCap();
+    return !!(cap && cap.vision && !cap.vision_forced);
+  }
+
+  /* 设置气泡里的「使用图片」：只对"纯文本档 + 已配视觉模型"出现。
+     - vision_forced 的档（deepseek-vision）本身就一直看图，不再给开关；
+     - 没配视觉模型的档整行隐藏，不显示一个永远点不动的灰开关。 */
+  function renderVisionRow() {
+    var box = $('visionToggle');
+    var row = $('visionRow');
+    if (!box || !row) return;
+    var cap = translatorCap();
+    var usable = visionUsable();
+    row.hidden = !usable;
+    if (!usable) { box.checked = false; return; }
+    box.checked = state.visionOn;
+    $('visionLabel').textContent = t('vision');
+    $('visionHint').textContent = state.visionOn
+      ? t('visionOnHint').replace('{m}', cap.vision_model || '')
+      : t('visionOffHint');
+  }
+
+  async function initParams() {
+    loadDiff();
+    try {
+      var r = await fetch(CAPS_URL, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      caps = await r.json();
+      indexParams();
+      if (caps.limits && caps.limits.max_upload_bytes) MAX_BYTES = caps.limits.max_upload_bytes;
+      applyServerRules();
+    } catch (e) {
+      caps = null;
+    }
+    renderParams();
+  }
+
+  /* ------------------------------ 帧流解析 ------------------------------ */
+  function concat(a, b) {
+    var out = new Uint8Array(a.length + b.length);
+    out.set(a, 0); out.set(b, a.length);
+    return out;
+  }
+  function u32(b, i) {
+    return ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+  }
+
+  async function translateItem(item) {
+    var ctl = new AbortController();
+    item.ctl = ctl;
+    var fd = new FormData();
+    fd.append('image', item.file, item.name);
+    fd.append('config', JSON.stringify(buildConfig()));
+    item.status = 'running';
+    item.startedAt = performance.now();
+    item.stage = t('queued');
+    renderQueue();
+
+    var res;
+    try {
+      res = await fetch('/translate/with-form/image/stream', { method: 'POST', body: fd, signal: ctl.signal });
+    } catch (e) {
+      if (ctl.signal.aborted) throw e;
+      throw new Error(t('noConn') + ': ' + (e && e.message ? e.message : e));
+    }
+    if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+
+    var reader = res.body.getReader();
+    var buf = new Uint8Array(0);
+    while (true) {
+      var chunk = await reader.read();
+      if (chunk.done) break;
+      buf = concat(buf, chunk.value);
+      while (buf.length >= 5) {
+        var status = buf[0];
+        var len = u32(buf, 1);
+        if (buf.length < 5 + len) break;
+        var payload = buf.slice(5, 5 + len);
+        buf = buf.slice(5 + len);
+        if (status === 1) {
+          var stage = new TextDecoder().decode(payload);
+          item.stage = stageName(stage);
+          item.progress = (STAGES.indexOf(stage) + 1) / STAGES.length;
+          renderQueue();
+        } else if (status === 0) {
+          var blob = new Blob([payload], { type: 'image/png' });
+          item.status = 'done';
+          item.progress = 1;
+          item.resultUrl = URL.createObjectURL(blob);
+          addResult(item);
+          renderQueue();
+          return;
+        } else if (status === 2) {
+          throw new Error(new TextDecoder().decode(payload) || t('failed'));
+        } else if (status === 3) {
+          item.stage = t('waiting');
+          renderQueue();
+        } else if (status === 4) {
+          item.stage = t('waitingInstance');
+          renderQueue();
+        }
+      }
+    }
+    if (item.status !== 'done') throw new Error('connection closed before the result arrived');
+  }
+
+  async function pump() {
+    if (running) return;
+    running = true;
+    while (true) {
+      var next = queue.find(function (q) { return q.status === 'idle'; });
+      if (!next) break;
+      try {
+        await translateItem(next);
+      } catch (e) {
+        if (!next.cancelled) {
+          next.status = 'error';
+          next.error = (e && e.message) || t('failed');
+          next.stage = t('failed') + ': ' + next.error;
+        } else {
+          next.status = 'cancelled';
+          next.stage = t('cancelled');
+        }
+        renderQueue();
+      }
+    }
+    running = false;
+    if (queue.some(function (q) { return q.status === 'idle'; })) pump();
+  }
+
+  /* ------------------------------ 队列 UI ------------------------------ */
+  function elapsed(item) {
+    if (!item.startedAt) return '';
+    var s = (performance.now() - item.startedAt) / 1000;
+    return s.toFixed(1) + 's';
+  }
+
+  function emptyBox(box, cls, svg, title, sub) {
+    var e = el('div', 'empty');
+    if (cls) e.style.gridColumn = cls;
+    e.innerHTML = svg;
+    e.appendChild(el('p', null, title));
+    e.appendChild(el('span', null, sub));
+    box.appendChild(e);
+  }
+
+  var SVG_QUEUE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h16M4 12h16M4 17h10"/></svg>';
+  var SVG_RESULT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-4 4 3 3-2 6 5"/></svg>';
+
+  function renderQueue() {
+    var box = $('queueBox');
+    box.textContent = '';
+    $('qCount').textContent = '(' + queue.length + ')';
+    if (!queue.length) {
+      emptyBox(box, null, SVG_QUEUE, t('qEmpty'), t('qEmptySub'));
+      $('skipBtn').disabled = true;
+      return;
+    }
+    queue.forEach(function (item) {
+      var row = el('div', 'q-item');
+      var img = el('img', 'q-thumb');
+      img.src = item.previewUrl;
+      img.alt = '';
+      var main = el('div', 'q-main');
+      var name = el('div', 'q-name', item.name);
+      var stage = el('div', 'q-stage' + (item.status === 'error' ? ' err' : ''),
+        item.status === 'running' ? (item.stage + ' … ' + elapsed(item))
+          : item.status === 'done' ? (t('done') + ' · ' + elapsed(item))
+          : item.stage || t('queued'));
+      var bar = el('div', 'bar');
+      var fill = el('i');
+      fill.style.width = Math.round((item.progress || 0) * 100) + '%';
+      if (item.status === 'error') fill.style.background = '#dc2626';
+      if (item.status === 'done') fill.style.background = '#16a34a';
+      bar.appendChild(fill);
+      main.appendChild(name);
+      main.appendChild(stage);
+      main.appendChild(bar);
+      var x = el('button', 'q-x', '✕');
+      x.type = 'button';
+      x.title = item.status === 'error' ? t('retry') : t('removeOrCancel');
+      x.onclick = function () {
+        if (item.status === 'running' && item.ctl) {
+          item.cancelled = true;
+          item.ctl.abort();
+        } else if (item.status === 'error') {
+          item.status = 'idle'; item.error = null; item.startedAt = null; item.progress = 0;
+          item.stage = t('queued');
+          renderQueue(); pump();
+        } else {
+          removeItem(item);
+        }
+      };
+      row.appendChild(img);
+      row.appendChild(main);
+      row.appendChild(x);
+      box.appendChild(row);
+    });
+    $('skipBtn').disabled = !queue.some(function (q) { return q.status === 'running'; });
+  }
+
+  function removeItem(item) {
+    queue = queue.filter(function (q) { return q !== item; });
+    renderQueue();
+  }
+
+  /* ------------------------------ 结果 ------------------------------ */
+  function addResult(item) {
+    results.unshift({
+      name: item.name,
+      beforeUrl: item.previewUrl,
+      afterUrl: item.resultUrl,
+      elapsed: elapsed(item)
+    });
+    renderResults();
+  }
+
+  function renderResults() {
+    var box = $('resultBox');
+    box.textContent = '';
+    $('rCount').textContent = '(' + results.length + ')';
+    $('galleryBtn').disabled = results.length === 0;
+    if (!results.length) {
+      emptyBox(box, '1/-1', SVG_RESULT, t('rEmpty'), t('rEmptySub'));
+      return;
+    }
+    results.forEach(function (r, i) {
+      var card = el('div', 'r-card');
+      card.title = t('gallery');
+      card.onclick = function () { openModal(i); };
+      var pair = el('div', 'r-pair');
+      var b = el('img'); b.src = r.beforeUrl; b.alt = t('before'); b.loading = 'lazy';
+      var a = el('img'); a.src = r.afterUrl; a.alt = t('after'); a.loading = 'lazy';
+      pair.appendChild(b); pair.appendChild(a);
+      var meta = el('div', 'r-meta');
+      meta.appendChild(el('span', 'r-name', r.name));
+      meta.appendChild(el('span', null, r.elapsed || ''));
+      var dl = el('a', null, t('download'));
+      dl.href = r.afterUrl;
+      dl.download = r.name.replace(/.[^.]+$/, '') + '_translated.png';
+      dl.onclick = function (ev) { ev.stopPropagation(); };
+      meta.appendChild(dl);
+      card.appendChild(pair);
+      card.appendChild(meta);
+      box.appendChild(card);
+    });
+  }
+
+  /* ------------------------------ 画廊 ------------------------------ */
+  var modalIndex = 0;
+  function openModal(i) {
+    if (!results.length) return;
+    modalIndex = Math.max(0, Math.min(i, results.length - 1));
+    var r = results[modalIndex];
+    $('mName').textContent = r.name;
+    $('mBefore').src = r.beforeUrl;
+    $('mAfter').src = r.afterUrl;
+    $('mDownload').href = r.afterUrl;
+    $('mDownload').download = r.name.replace(/.[^.]+$/, '') + '_translated.png';
+    $('mIdx').textContent = (modalIndex + 1) + ' / ' + results.length;
+    $('mSlider').value = 50;
+    $('mAfter').style.clipPath = 'inset(0 0 0 50%)';
+    $('modal').hidden = false;
+  }
+  function closeModal() { $('modal').hidden = true; }
+  $('mSlider').addEventListener('input', function () {
+    $('mAfter').style.clipPath = 'inset(0 0 0 ' + this.value + '%)';
+  });
+  $('mClose').onclick = closeModal;
+  $('modal').addEventListener('click', function (ev) { if (ev.target === $('modal')) closeModal(); });
+  document.addEventListener('keydown', function (ev) {
+    if ($('modal').hidden) return;
+    if (ev.key === 'Escape') closeModal();
+    if (ev.key === 'ArrowLeft') openModal(modalIndex - 1);
+    if (ev.key === 'ArrowRight') openModal(modalIndex + 1);
+  });
+  $('mPrev').onclick = function () { openModal(modalIndex - 1); };
+  $('mNext').onclick = function () { openModal(modalIndex + 1); };
+  $('galleryBtn').onclick = function () { openModal(0); };
+
+  /* ------------------------------ 入队 ------------------------------ */
+  function enqueue(files) {
+    var added = 0;
+    Array.prototype.forEach.call(files, function (f) {
+      if (!/^image\//.test(f.type) && !/\.(png|jpe?g|webp|bmp)$/i.test(f.name)) return;
+      if (f.size > MAX_BYTES) {
+        pushError(f.name, t('tooBig'));
+        return;
+      }
+      var name = f.webkitRelativePath || f.name;
+      queue.push({
+        id: ++seq, file: f, name: name, status: 'idle',
+        stage: t('queued'), progress: 0,
+        previewUrl: URL.createObjectURL(f)
+      });
+      added++;
+    });
+    renderQueue();
+    if (added) pump();
+  }
+
+  function pushError(name, message) {
+    queue.push({ id: ++seq, name: name, status: 'error',
+      stage: t('failed') + ': ' + message, progress: 0, previewUrl: '' });
+    renderQueue();
+  }
+
+  /* ------------------------------ 选择/拖放/粘贴 ------------------------------ */
+  var drop = $('drop');
+  $('pickFiles').onclick = function (ev) { ev.stopPropagation(); $('fileInput').click(); };
+  $('pickFolder').onclick = function (ev) { ev.stopPropagation(); $('dirInput').click(); };
+  $('fileInput').onchange = function () { enqueue(this.files); this.value = ''; };
+  $('dirInput').onchange = function () { enqueue(this.files); this.value = ''; };
+  drop.onclick = function () { $('fileInput').click(); };
+  ['dragenter', 'dragover'].forEach(function (t2) {
+    drop.addEventListener(t2, function (ev) { ev.preventDefault(); drop.classList.add('drag'); });
+  });
+  ['dragleave', 'drop'].forEach(function (t2) {
+    drop.addEventListener(t2, function (ev) { ev.preventDefault(); drop.classList.remove('drag'); });
+  });
+  drop.addEventListener('drop', function (ev) {
+    if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) enqueue(ev.dataTransfer.files);
+  });
+  document.addEventListener('paste', function (ev) {
+    var items = ev.clipboardData && ev.clipboardData.files;
+    if (items && items.length) { ev.preventDefault(); enqueue(items); }
+  });
+
+  /* ------------------------------ 顶部按钮 ------------------------------ */
+  $('skipBtn').onclick = function () {
+    var cur = queue.find(function (q) { return q.status === 'running'; });
+    if (cur && cur.ctl) { cur.cancelled = true; cur.ctl.abort(); }
+  };
+  $('clearBtn').onclick = function () {
+    queue = queue.filter(function (q) { return q.status === 'running' || q.status === 'idle'; });
+    renderQueue();
+  };
+  $('refreshBtn').onclick = function () { checkHealth(); };
+  $('syncBtn').onclick = async function () {
+    var btn = this;
+    btn.disabled = true;
+    try {
+      var r = await fetch('/debug/list?limit=50');
+      if (!r.ok) {
+        $('foot').textContent = t('syncOff');
+        return;
+      }
+      var data = await r.json();
+      if (!data.enabled) {
+        $('foot').textContent = t('syncNeed');
+        return;
+      }
+      var known = new Set(results.map(function (x) { return x.name; }));
+      data.items.forEach(function (it) {
+        if (known.has(it.name + '.png')) return;
+        results.push({
+          name: it.name + '.png',
+          beforeUrl: '/debug/in/' + encodeURIComponent(it.name),
+          afterUrl: '/debug/out/' + encodeURIComponent(it.name),
+          elapsed: it.elapsed ? Number(it.elapsed).toFixed(1) + 's' : ''
+        });
+      });
+      renderResults();
+    } catch (e) {
+      $('foot').textContent = t('syncFail') + (e && e.message ? e.message : e);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  /* ------------------------------ 语言与设置 ------------------------------ */
+  function renderStatic() {
+    document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-CN';
+    document.title = 'ImageSmith';
+    $('langBtn').textContent = state.lang === 'en' ? '中文' : 'EN';
+    $('langBtn').title = state.lang === 'en' ? '切换到中文界面 / Switch to Chinese' : 'Switch to English / 切换到英文界面';
+    $('gearBtn').title = t('settings');
+    $('subtitle').textContent = t('subtitle');
+    $('popTitle').textContent = t('settings');
+    $('advLabel').textContent = t('advanced');
+    $('advHint').textContent = t('advancedHint');
+    $('advToggle').checked = state.advanced;
+    $('visionLabel').textContent = t('vision');
+    $('resetParams').textContent = t('reset');
+    $('dropTitle').textContent = t('dropTitle');
+    $('dropSub').textContent = t('dropSub');
+    $('pickFilesLabel').textContent = t('pickFiles');
+    $('pickFolderLabel').textContent = t('pickFolder');
+    $('queueTitle').textContent = t('queue');
+    $('skipBtn').textContent = t('skip');
+    $('clearBtn').textContent = t('clear');
+    $('resultsTitle').textContent = t('results');
+    $('galleryBtn').textContent = t('gallery');
+    $('syncBtn').textContent = t('sync');
+    $('refreshBtn').textContent = t('refresh');
+    $('mDownload').textContent = t('download');
+    $('mClose').textContent = t('close');
+    $('mPrev').textContent = t('prev');
+    $('mNext').textContent = t('next');
+    $('mBeforeLbl').textContent = t('before');
+    $('mAfterLbl').textContent = t('after');
+    $('mBefore').alt = t('before');
+    $('mAfter').alt = t('after');
+    renderNote();
+    renderParams();
+    renderQueue();
+    renderResults();
+    if (lastHealth) showHealth(lastHealth); else $('foot').textContent = t('connecting');
+  }
+
+  function renderNote() {
+    var note = $('note');
+    note.textContent = '';
+    note.appendChild(document.createTextNode(t('noteP1')));
+    var a1 = el('a', null, '/v1/capabilities');
+    a1.href = '/v1/capabilities';
+    note.appendChild(a1);
+    note.appendChild(document.createTextNode(t('noteP2')));
+    var a2 = el('a', null, '/docs（' + t('apiDocs') + '）');
+    a2.href = '/docs';
+    note.appendChild(a2);
+    note.appendChild(document.createTextNode(' · '));
+    var a3 = el('a', null, '/healthz（' + t('health') + '）');
+    a3.href = '/healthz';
+    note.appendChild(a3);
+  }
+
+  function togglePop(open) {
+    var pop = $('pop');
+    pop.hidden = !open;
+    $('gearBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  $('gearBtn').onclick = function (ev) {
+    ev.stopPropagation();
+    togglePop($('pop').hidden);
+  };
+  $('pop').addEventListener('click', function (ev) { ev.stopPropagation(); });
+  document.addEventListener('click', function () { togglePop(false); });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') togglePop(false);
+  });
+  $('visionToggle').onchange = function () {
+    state.visionOn = this.checked;
+    savePrefs();
+    renderVisionRow();
+    renderParamState();
+  };
+  $('advToggle').onchange = function () {
+    state.advanced = this.checked;
+    savePrefs();
+    renderParams();
+  };
+  $('resetParams').onclick = function () {
+    diff.values = {};
+    state.visionOn = false;
+    savePrefs();
+    saveDiff();
+    renderParams();
+  };
+  $('langBtn').onclick = function (ev) {
+    ev.stopPropagation();
+    state.lang = state.lang === 'en' ? 'zh' : 'en';
+    savePrefs();
+    renderStatic();
+  };
+
+  /* ------------------------------ 健康状态 ------------------------------ */
+  function showHealth(h) {
+    var q = h.queue || {};
+    var txt = t('ready') + ' · ' + t('queueWord') + ' ' + (q.active || 0) + '/' + (h.max_concurrent || 1) +
+      (q.waiting ? ' · ' + t('waitingWord') + ' ' + q.waiting : '') +
+      ' · ' + t('memoryWord') + ' ' + (h.rss_mb != null ? h.rss_mb + 'MB' : '—') +
+      ' · ' + h.translator + ' → ' + h.target_lang;
+    if (h.degraded) txt = t('degraded') + ' · ' + txt;
+    $('foot').textContent = txt;
+    // /debug/* 默认关闭（安全默认）；关着的时候「同步结果」没有数据源，直接禁用
+    var sync = $('syncBtn');
+    if (sync) {
+      sync.disabled = !h.debug_endpoints;
+      sync.title = h.debug_endpoints ? '' : t('syncNeed');
+    }
+  }
+
+  async function checkHealth() {
+    try {
+      var r = await fetch('/healthz');
+      lastHealth = await r.json();
+      showHealth(lastHealth);
+    } catch (e) {
+      lastHealth = null;
+      $('foot').textContent = t('noConn');
+    }
+  }
+
+  loadPrefs();
+  renderStatic();
+  initParams();
+  checkHealth();
+  setInterval(checkHealth, 8000);
+})();
+</script>
+</body>
+</html>

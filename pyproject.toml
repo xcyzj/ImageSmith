@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "imagesmith"
+version = "0.0.1"
+description = "Language-agnostic image text translation pipeline (AI-rewritten from manga-image-translator)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-only" }
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "onnxruntime>=1.16",
+    "pillow>=10.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.27",
+    "click>=8",
+    "python-multipart>=0.0.9",
+]
+
+[project.scripts]
+imagesmith = "imagesmith.adapters.cli:main"
+
+[tool.setuptools]
+packages = [
+    "imagesmith",
+    "imagesmith.core",
+    "imagesmith.models",
+    "imagesmith.layout",
+    "imagesmith.translators",
+    "imagesmith.adapters",
+    "imagesmith.adapters.http",
+]
+
+[tool.setuptools.package-data]
+"imagesmith.adapters.http" = ["static/*"]
