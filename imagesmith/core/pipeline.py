@@ -9,6 +9,7 @@ import time
 import cv2
 import numpy as np
 
+from .._util import env_flag, env_str
 from ..config import Config
 from ..layout.render import render_page
 from ..models import signals
@@ -16,7 +17,9 @@ from ..models.inpaint import get_eraser, interior_stats
 from ..models.onnx_ocr import get_ocr
 from ..thresholds import (ART_AREA_MIN, ART_FS_RATIO, ART_LINE_RATIO,
                           ART_LINES_MIN, ART_WIDTH_CV_MIN,
-                          FIELD_COLON_ROWS, FIELD_LINE_ROWS)
+                          CTD_COVER_RATIO, FIELD_COLON_ROWS, FIELD_LINE_ROWS,
+                          LOW_CONF_PROB, MASK_OVERLAP_PX, MASK_OVERLAP_RATIO,
+                          SAME_TEXT_RATIO)
 from ..translators import get_translator, resolve_vision
 from .events import EventBus
 from .ir import Page, Region
@@ -344,7 +347,7 @@ class Pipeline:
         # 默认开启（2026-11-17 验收：8.35→7.35s/页；9 种失败场景逐像素等价）。
         # `HY_NO_OVERLAP=1` 可整体关回串行（旧行为）。
         overlap = not (os.environ.get("IMAGESMITH_NO_OVERLAP")
-                       or os.environ.get("HY_NO_OVERLAP"))
+                       or env_flag("NO_OVERLAP"))
         early: list[Region] = []
         late: list[Region] = []
         orig_before_erase = None

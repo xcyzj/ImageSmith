@@ -18,6 +18,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from .._util import env_flag, env_str
 from ..config import Config
 from ..thresholds import (BLOCK_PAD_RATIO as _BLOCK_PAD_RATIO,
                           SHAPE_INSET as _SHAPE_INSET,
@@ -116,7 +117,7 @@ _V_ROTATE = set("ー")
 # 不居中就会读成"右对齐"（用户 2026-11-16 指出：同一个 ！ 有的居中有的偏左）。
 # 默认：句读（。，、）保留字形自带的**右上**位置 —— 用户 2026-11-16 17:22 试过
 # 全居中后判定"感觉一般"，改回 v17 观感。`HY_V_CENTER_ALL=1` 可切到全居中 A/B。
-_V_KEEP_POS: set[str] = set() if os.environ.get("HY_V_CENTER_ALL") else {"︒", "︐", "︑"}
+_V_KEEP_POS: set[str] = set() if env_flag("V_CENTER_ALL") else {"︒", "︐", "︑"}
 
 
 _INK_OFF: dict[tuple[int, str], tuple[float, float]] = {}
@@ -684,7 +685,7 @@ def _stroke_side(region, gray, box, ink) -> int:
     会被当成画面，给纯色泡加白描边（24 号实测误判 13 个区）。
     """
     # `HY_STROKE_SRC=halo` 时优先用原文描边极性；halo=0 的区继续走下面的默认判据。
-    if os.environ.get("HY_STROKE_SRC") == "halo":
+    if env_str("STROKE_SRC") == "halo":
         side = int(getattr(region, "halo", 0) or 0)
         if side != 0:
             return side
@@ -715,7 +716,7 @@ def _stroke_px(size: int, side: int, measured: int = 0, orig_fs: float = 0.0) ->
     """
     if not side:
         return 0
-    if os.environ.get("HY_STROKE_SRC") == "halo" and measured > 0 and orig_fs > 0:
+    if env_str("STROKE_SRC") == "halo" and measured > 0 and orig_fs > 0:
         # 上限 3px：实测偶有 5px（18 号灰框），等比放大后过粗，观感反而脏
         return max(1, min(3, int(round(measured * size / orig_fs))))
     return max(1, min(3, int(round(size * _STROKE_RATIO))))
@@ -888,7 +889,7 @@ def _grow_small(items: list, page: Page, cfg: Config, draw, gray: np.ndarray,
     """
     # 第二层（MTT）：字号被框压得太小的，试着把框往空白处长一档再重算。
     # 只在"明显偏小"时才试（占全部区的一成左右），避免每页多跑几十次二分。
-    if not os.environ.get("HY_NO_GROW"):
+    if not env_flag("NO_GROW"):
         small = max(int(cfg.font_size_readable) + 1, int(median * 0.72))
         others = []
         for r in page.regions:
@@ -996,7 +997,7 @@ def _render_region(ctx: _RenderCtx, item: tuple) -> None:
     # 默认开启（2026-11-16）：只在 |angle| ≥ 8° 且检测器给了定向四点时才走这条路，
     # 全量 36 页里仅 3 个区命中（16 区1 −17.1°、07 区10 −17.1°、24 区8 −25.9°）。
     # `HY_NO_ROTATE=1` 可关闭。
-    if abs(region_rot) >= 8.0 and not os.environ.get("HY_NO_ROTATE"):
+    if abs(region_rot) >= 8.0 and not env_flag("NO_ROTATE"):
         pts = np.vstack([np.asarray(l.quad, np.float32)
                          for l in (region.lines or [region])])
         (ccx, ccy), (ow, oh), _ = cv2.minAreaRect(pts)
@@ -1154,8 +1155,8 @@ def _render_region(ctx: _RenderCtx, item: tuple) -> None:
     # 用户 2026-11-16 19:24 决定回退，保留局部规则而不是全局特例。
     # 收缩循环**默认关闭**（2026-11-16 实测：触发 11% 的区，且全部是第一轮就 100% 坏格，
     # 缩到下限也救不了可读性 —— 纯损失）。`HY_SHRINK=1` 可开回来做 A/B。
-    _shrink_on = (os.environ.get("HY_SHRINK") == "1"
-                  and not os.environ.get("HY_NO_SHRINK"))
+    _shrink_on = (env_flag("SHRINK")
+                  and not env_flag("NO_SHRINK"))
     while size_now > max(8, floor) and _shrink_on:
         bad = sum(
             1

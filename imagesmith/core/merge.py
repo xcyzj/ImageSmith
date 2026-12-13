@@ -12,13 +12,15 @@ import difflib
 
 import numpy as np
 
+from .._util import env_flag, env_str
 from ..config import Config
 from ..thresholds import (ALIGN_TOL, ALIGN_WIDTH_CAP, ART_LINE_RATIO,
                           DEDUPE_CONTAIN as _DEDUPE_CONTAIN,
                           ROT_MAX as _ROT_MAX, ROT_MIN as _ROT_MIN,
                           ROT_SPREAD as _ROT_SPREAD,
                           SAME_BUBBLE_IOU as _SAME_BUBBLE_IOU,
-                          SPARSE_MAX as _SPARSE_MAX, TEXT_SIM_MIN)
+                          SPARSE_MAX as _SPARSE_MAX, TEXT_SIM_MIN,
+                          WHITE_BG_THRESHOLD)
 from .ir import Region
 
 
@@ -285,7 +287,7 @@ def merge_lines(
     # 译文分段变碎、整页差异 6~10 万 px，35 号也从 0 差异变成 68647 px。
     # 这些页全靠几何护栏兜底。**默认必须关闭**，仅保留作实验开关。
     import os
-    lean = bool(os.environ.get("HY_LEAN_MERGE"))
+    lean = env_flag("LEAN_MERGE")
     keys = _merge_overlap_groups(lines, merged, labels, bubbles, cfg, tight, lean)
 
     # (3) 气泡框高度重合的组一定是同一个气泡里的两段（label 判歪、或 OCR 框跨了边缘）
@@ -632,7 +634,7 @@ def merge_by_instance(regions: list[Region], cfg: Config) -> list[Region]:
     """
     import os
 
-    if os.environ.get("HY_NO_INSTANCE_MERGE"):
+    if env_flag("NO_INSTANCE_MERGE"):
         return regions
     n = len(regions)
     uf = UnionFind(n)
@@ -643,7 +645,7 @@ def merge_by_instance(regions: list[Region], cfg: Config) -> list[Region]:
             by_inst.setdefault(inst, []).append(i)
 
     any_merge = False
-    gate_on = not os.environ.get("HY_NO_BUBBLE_GATE")
+    gate_on = not env_flag("NO_BUBBLE_GATE")
     for inst, idxs in by_inst.items():
         if len(idxs) < 2:
             continue
