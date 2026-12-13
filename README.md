@@ -199,6 +199,22 @@ python -m imagesmith translate --print-config          # 打印最终生效配�
 | `sakura` | `SAKURA_API_BASE`（必填） | `SAKURA_MODEL`（sakura-v1.1） |
 | `none` | 不需要 | 只排版、不翻译 |
 
+**默认翻译源与兜底（默认都不预设，需自己配）**：
+
+```bash
+IMAGESMITH_TRANSLATOR=aliyun                  # 默认翻译源（不设则用 imagesmith.yml 的 translator，内置默认 baidu）
+IMAGESMITH_TRANSLATOR_FALLBACK=baidu,deepl    # 兜底链，逗号分隔；不设则没有兜底
+```
+
+也可以写在 `imagesmith.yml` 里：
+
+```yaml
+translator: aliyun
+translator_fallback: baidu,deepl
+```
+
+兜底什么时候触发：主源**抛异常**（鉴权失败 / 余额不足 / 网络断开），或**整批返回空**（百度 `54004 用户余额不足` 就是这种——HTTP 200 但内容为空）。只有整批失败才换源；个别行失败不换，避免打乱与输入的对应关系。不配 `translator_fallback` 时主源失败就整页保留原文。
+
 Gemini / 智谱 / Kimi 的模型名**故意不给默认值**：`glm-*` / `kimi-*` / `gemini-*` 换代比接口快，写死默认值只会变成「默认模型 404」。只有 key 没配模型不算可用。
 
 没配密钥（或本地端点没配显式 base）的引擎在页面上**不显示**（不是置灰）；请求里点名不认识的引擎返回 400 `unsupported_translator`（流式入口返回错误帧）。
