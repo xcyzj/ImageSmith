@@ -281,29 +281,20 @@ def merge_lines(
         groups.setdefault(uf.find(i), []).append(i)
     merged: list[list[int]] = list(groups.values())
 
-    # ③ 第二阶段：IMAGESMITH_LEAN_MERGE=1 跳过 uf2/uf3 两遍补漏合并。
-    # ⚠️ 不安全：无 Koharu 实例页 region 数上涨、译文分段变碎，整页差异显著。
-    # **默认必须关闭**，仅保留作实验开关。
-    import os
-    lean = env_flag("LEAN_MERGE")
-    keys = _merge_overlap_groups(lines, merged, labels, bubbles, cfg, tight, lean)
+    # ③ 第二阶段：包围盒重叠的组合并（同一气泡被切成两块）
+    keys = _merge_overlap_groups(lines, merged, labels, bubbles, cfg, tight)
 
     # (3) 气泡框高度重合的组一定是同一个气泡里的两段（label 判歪、或 OCR 框跨了边缘）
-    buckets = _merge_same_bubble(lines, keys, bubbles, tight, lean)
+    buckets = _merge_same_bubble(lines, keys, bubbles, tight)
     return _build_regions(lines, buckets, bubbles, fills, labels)
 
 
 def _merge_overlap_groups(lines: list[Region], merged: list[list[int]],
                           labels: list[int], bubbles: list, cfg: Config,
-                          tight: bool, lean: bool) -> list[list[int]]:
-    """(3a) 包围盒重叠过多、且气泡身份不冲突的两组再合并（同一气泡被切成两块）。
-
-    lean=True 时跳过（IMAGESMITH_LEAN_MERGE=1；不安全，仅作实验开关）。
-    """
+                          tight: bool) -> list[list[int]]:
+    """(3a) 包围盒重叠过多、且气泡身份不冲突的两组再合并（同一气泡被切成两块）。"""
     uf2 = UnionFind(len(merged))
     for gi in range(len(merged)):
-        if lean:
-            break
         ax0, ay0, ax1, ay1 = _bbox([lines[k] for k in merged[gi]])
         la = {labels[k] for k in merged[gi] if labels[k] >= 0}
         ba = _union_bubble([bubbles[k] for k in merged[gi]])
@@ -341,15 +332,13 @@ def _merge_overlap_groups(lines: list[Region], merged: list[list[int]],
 
 
 def _merge_same_bubble(lines: list[Region], keys: list[list[int]],
-                       bubbles: list, tight: bool, lean: bool) -> list[list[int]]:
+                       bubbles: list, tight: bool) -> list[list[int]]:
     """(3b) 气泡框高度重合的组一定是同一个气泡里的两段（label 判歪、OCR 跨边缘）。
 
-    这一遍专门兜住"同一处画出两段译文"的叠字。lean=True 时跳过。
+    这一遍专门兜住"同一处画出两段译文"的叠字。
     """
     uf3 = UnionFind(len(keys))
     for a in range(len(keys)):
-        if lean:
-            break
         ba = _union_bubble([bubbles[k] for k in keys[a]])
         if not ba:
             continue
