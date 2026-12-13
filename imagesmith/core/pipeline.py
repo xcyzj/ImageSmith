@@ -470,6 +470,34 @@ class Pipeline:
         self.bus.stage("rendering", 1.0, "done")
         return page
 
+    def parse_image(self, image) -> Page:
+        """图片 → 原文 + 译文 + 坐标，不擦字、不渲染。
+
+        给 OpenAI chat 的 parseImage 协议用（Kiss-Translator 这类客户端自己渲染）。
+        复用 run() 的前三段：检测/识别 → 合并 → 翻译，跳过擦除与排版。
+        """
+        cfg = self.cfg
+        page = Page(image=image)
+        timing: dict[str, float] = {}
+        lines, det_prob = self._detect_and_ocr(page, timing)
+        regions, ctd_seg, boxes = self._merge_textlines(page, lines, det_prob, timing)
+        _keep, doing, units, payload, n_arttext = self._select_translate(
+            page, regions, ctd_seg, det_prob, boxes)
+        self._page_seq += 1
+        self.terms.tick(self._page_seq)
+        all_texts = [l.source_text or "" for r in regions for l in (r.lines or [r])]
+        ctx = {"image": page.image, "terms": self.terms.injection(self.terms.match(all_texts))}
+        try:
+            translated = self.translator.translate(payload, cfg.source_lang, cfg.target_lang, ctx)
+        except Exception as exc:  # noqa: BLE001 - 翻译失败保留原文，别让整页失败
+            log.warning("translator failed: %s", exc)
+            translated = ["" for _ in payload]
+        if len(translated) < len(units):
+            translated += ["" for _ in range(len(units) - len(translated))]
+        self._apply_translations(page, doing, units, translated, n_arttext, ctx)
+        page.meta["timing"] = {k: round(v, 3) for k, v in timing.items()}
+        return page
+
     def _detect_and_ocr(self, page: Page, timing: dict[str, float]) -> tuple[list, np.ndarray]:
         """① 检测 + ② 识别；顺带给每行打字号比例，供 merge 判断大字行。"""
         cfg = self.cfg
