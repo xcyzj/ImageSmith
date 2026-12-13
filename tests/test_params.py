@@ -32,6 +32,8 @@ def _sample(p, default):
         raise AssertionError(p.key)
     if p.kind == "bool":
         return not bool(default)
+    if p.kind == "string":
+        return (default or "") + "x"
     if p.kind == "int":
         cand = int(default) - 2 * (p.step or 1)
         if cand < (p.min if p.min is not None else cand):
@@ -86,6 +88,8 @@ def test_defaults_fit_declared_range_and_choices():
             assert default in values, (p.key, default, values)
         elif p.kind == "bool":
             assert isinstance(default, bool), p.key
+        elif p.kind == "string":
+            assert isinstance(default, str), p.key
         else:
             raise AssertionError("unknown kind " + p.kind)
         assert p.label.strip(), p.key

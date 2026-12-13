@@ -103,6 +103,10 @@ class Param:
                 log.info("%s=%r above max %s; clamped", self.key, raw, self.max)
                 num = self.max
             return int(num) if self.kind == "int" else float(num)
+        # string：自由文本（如逗号分隔的兜底翻译源列表）
+        if self.kind == "string":
+            text = str(raw).strip()
+            return text or None
         # enum
         text = str(raw).strip()
         if not text:
@@ -164,6 +168,9 @@ PARAMS: tuple[Param, ...] = (
           choices=translator_registry.choice_pairs(),
           aliases=_TRANSLATOR,
           hint="none 不调用翻译接口；输出图只擦字不写译文（用于抓包/对比原文）"),
+    Param("translator_fallback", "兜底翻译源", "string", "interface",
+          paths=("translator_fallback",),
+          hint="逗号分隔的翻译器列表；主源失败（异常/整批全空）按顺序换下一个"),
     Param("target_lang", "目标语言", "enum", "interface",
           paths=("target_lang", "to", "translator.target_lang"),
           choices=_LANGS, aliases=_LANG),
@@ -266,6 +273,9 @@ _EN: dict[str, tuple[str, str]] = {
     "translator": ("Translator",
                    "none skips the translation API: text is erased but nothing is written back "
                    "(useful for raw output and A/B comparison)"),
+    "translator_fallback": ("Fallback translators",
+                            "Comma-separated list; when the primary fails (error or all-empty "
+                            "batch) the next one is tried in order"),
     "target_lang": ("Target language",
                     "Language of the rendered text; the source language is detected per line"),
     "detection_limit": ("Detection size",
