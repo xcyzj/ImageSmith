@@ -189,6 +189,62 @@ def _big_line(r) -> bool:
     return float((getattr(r, "sig", None) or {}).get("line_ratio") or 0.0) >= ART_LINE_RATIO
 
 
+def _merge_by_label(lines: list[Region], labels: list[int], uf: UnionFind) -> None:
+    """(1) 同一气泡内的行：整组并成一个连通分量。
+
+    同一个连通域 = 同一片白 = 同一个气泡，整组无条件合并；逐对做几何判断会把
+    两列排版的同一个气泡切成两段，而不同气泡本来就不会落在同一个连通域里。
+    两个例外：字色冲突的行（白底字幕框里的红标题列 + 黑正文列）、拟声词行
+    不与台词行并区（否则整区判 sfx，透明泡台词不擦不译）。
+    """
+    by_label: dict[int, list[int]] = {}
+    for i, lab in enumerate(labels):
+        if lab >= 0:
+            by_label.setdefault(lab, []).append(i)
+    for idxs in by_label.values():
+        vertical = sum(1 for i in idxs if lines[i].direction == "v") * 2 >= len(idxs)
+        idxs.sort(key=(lambda i: -lines[i].rect[0]) if vertical
+                  else (lambda i: lines[i].rect[1]))
+        anchor = idxs[0]
+        for k in idxs[1:]:
+            if _color_conflict(lines[anchor], lines[k]):
+                continue
+            if _kata_short(lines[anchor]) != _kata_short(lines[k]):
+                continue
+            uf.union(anchor, k)
+
+
+def _merge_by_geometry(lines: list[Region], labels: list[int], cfg: Config,
+                       tight: bool, uf: UnionFind) -> None:
+    """(2) 没找到气泡的行：只按很小的几何距离归并（不知道归属时宁可不合）。"""
+    rest = [i for i in range(len(lines)) if labels[i] < 0]
+    for x in range(len(rest)):
+        for y in range(x + 1, len(rest)):
+            i, j = rest[x], rest[y]
+            a, b = lines[i].rect, lines[j].rect
+            dx = max(0, max(a[0], b[0]) - min(a[2], b[2]))
+            dy = max(0, max(a[1], b[1]) - min(a[3], b[3]))
+            short = min(min(a[2] - a[0], a[3] - a[1]), min(b[2] - b[0], b[3] - b[1]))
+            gap = short * float(cfg.merge_gap_ratio)
+            if dx > gap or dy > gap:
+                continue
+            ra, rb = lines[i], lines[j]
+            # 极端条带只跟同方向行合：竖排作者名条不许被横排小字的传递链拖走
+            if (_extreme_aspect(ra) or _extreme_aspect(rb)) and ra.direction != rb.direction:
+                continue
+            if _kata_short(ra) != _kata_short(rb):
+                continue
+            # 大字行不与正文行合并（仅无气泡页），否则拟声字和台词串成一块
+            if tight and _big_line(ra) != _big_line(rb):
+                continue
+            # 对齐闸门（MTT 同款）：并排贴住的两块不许并成一段
+            if not _aligned(ra, rb, tight):
+                continue
+            # 稀疏比护栏：拦住"小间隙一环扣一环把半页串起来"的传递链
+            if _sparse_ratio([ra, rb]) <= _SPARSE_MAX:
+                uf.union(i, j)
+
+
 def merge_lines(
     lines: list[Region],
     cfg: Config,
@@ -215,65 +271,8 @@ def merge_lines(
     # 几何是唯一依据，对齐容差要收紧；有气泡框的页由 label 提供结构证据，保持宽松。
     tight = not any(lab >= 0 for lab in labels)
 
-    # (1) 同一气泡内的行：按阅读顺序串成链，用**本组行高的中位数**做阈值。
-    #     逐对比较会让"某一行 OCR 框跨了两行"之类的噪声把整段切断，
-    #     链式比较对这类噪声稳得多。
-    by_label: dict[int, list[int]] = {}
-    for i, lab in enumerate(labels):
-        if lab >= 0:
-            by_label.setdefault(lab, []).append(i)
-    for lab, idxs in by_label.items():
-        vertical = sum(1 for i in idxs if lines[i].direction == "v") * 2 >= len(idxs)
-        if vertical:
-            idxs.sort(key=lambda i: -lines[i].rect[0])
-            spans = [lines[i].rect[2] - lines[i].rect[0] for i in idxs]
-        else:
-            idxs.sort(key=lambda i: lines[i].rect[1])
-            spans = [lines[i].rect[3] - lines[i].rect[1] for i in idxs]
-        s = float(np.median(spans)) if spans else 20.0
-        # 同一个连通域 = 同一片白 = 同一个气泡：整组全部并成一段。
-        # 逐对做几何判断会把"两列排版的同一个气泡"切成两段（英文页实测），
-        # 而不同气泡本来就不会落在同一个连通域里。
-        # 例外：字色冲突的行不合（白底字幕框里的红标题列 + 黑正文列，封面实测）。
-        anchor = idxs[0]
-        for k in idxs[1:]:
-            if _color_conflict(lines[anchor], lines[k]):
-                continue
-            # 拟声词行不与台词行并区（24 号：ザワ 并进 ミリ先生！列 →
-            # 整区判 sfx → 透明泡台词不擦不译）
-            if _kata_short(lines[anchor]) != _kata_short(lines[k]):
-                continue
-            uf.union(anchor, k)
-        _ = s
-
-    # (2) 没找到气泡的行：只按很小的几何距离归并（不知道归属时宁可不合）
-    rest = [i for i in range(n) if labels[i] < 0]
-    for x in range(len(rest)):
-        for y in range(x + 1, len(rest)):
-            i, j = rest[x], rest[y]
-            a, b = lines[i].rect, lines[j].rect
-            dx = max(0, max(a[0], b[0]) - min(a[2], b[2]))
-            dy = max(0, max(a[1], b[1]) - min(a[3], b[3]))
-            short = min(min(a[2] - a[0], a[3] - a[1]), min(b[2] - b[0], b[3] - b[1]))
-            gap = short * float(cfg.merge_gap_ratio)
-            if dx <= gap and dy <= gap:
-                # 极端条带只跟同方向行合：竖排作者名条不许被横排小字（30th、
-                # 好之类的散字）传递链拖进别的区域（封面实测串出半页怪物区）
-                ra, rb = lines[i], lines[j]
-                if (_extreme_aspect(ra) or _extreme_aspect(rb)) and ra.direction != rb.direction:
-                    continue
-                if _kata_short(ra) != _kata_short(rb):
-                    continue
-                # 大字行不与正文行合并（仅无气泡页）：30 号那 20 行块就是
-                # 13.2× 的拟声字和 1.0× 的台词被串成一块，整块判 arttext 后台词也不翻。
-                if tight and _big_line(ra) != _big_line(rb):
-                    continue
-                # 对齐闸门（MTT 同款）：并排贴住的两块不许并成一段
-                if not _aligned(ra, rb, tight):
-                    continue
-                # 稀疏比护栏：拦住"小间隙一环扣一环把半页串起来"的传递链
-                if _sparse_ratio([ra, rb]) <= _SPARSE_MAX:
-                    uf.union(i, j)
+    _merge_by_label(lines, labels, uf)
+    _merge_by_geometry(lines, labels, cfg, tight, uf)
 
     groups: dict[int, list[int]] = {}
     for i in range(n):
