@@ -286,7 +286,21 @@ def merge_lines(
     # 这些页全靠几何护栏兜底。**默认必须关闭**，仅保留作实验开关。
     import os
     lean = bool(os.environ.get("HY_LEAN_MERGE"))
-    # 包围盒重叠过多、且气泡身份不冲突的两组再合并（同一气泡被切成两块）
+    keys = _merge_overlap_groups(lines, merged, labels, bubbles, cfg, tight, lean)
+
+    # (3) 气泡框高度重合的组一定是同一个气泡里的两段（label 判歪、或 OCR 框跨了边缘）
+    buckets = _merge_same_bubble(lines, keys, bubbles, tight, lean)
+    return _build_regions(lines, buckets, bubbles, fills, labels)
+
+
+def _merge_overlap_groups(lines: list[Region], merged: list[list[int]],
+                          labels: list[int], bubbles: list, cfg: Config,
+                          tight: bool, lean: bool) -> list[list[int]]:
+    """(3a) 包围盒重叠过多、且气泡身份不冲突的两组再合并（同一气泡被切成两块）。
+
+    lean=True 时跳过（HY_LEAN_MERGE=1，实测不安全：无 Koharu 实例页 region 数
+    上涨、整页差异 6~10 万 px，仅保留作实验开关）。
+    """
     uf2 = UnionFind(len(merged))
     for gi in range(len(merged)):
         if lean:
@@ -299,13 +313,12 @@ def merge_lines(
             lb = {labels[k] for k in merged[gj] if labels[k] >= 0}
             bb = _union_bubble([bubbles[k] for k in merged[gj]])
             if (la or lb) and not (la & lb):
-                # 不同连通域：只有"气泡框几乎重合、大小也相当"才认为是同一个气泡被切开。
+                # 不同连通域：只有"气泡框几乎重合、大小也相当"才算同一个气泡被切开；
                 # 嵌套气泡（一大一小）在版面上常常重叠，不能合。
                 if not (ba and bb and _same_bubble(ba, bb)):
                     continue
             if _color_conflict(lines[merged[gi][0]], lines[merged[gj][0]]):
                 continue
-            # 同一条"大字行不与正文行合并"，组级也要拦（两组合并前先看类别）
             if tight and (any(_big_line(lines[k]) for k in merged[gi])
                           != any(_big_line(lines[k]) for k in merged[gj])):
                 continue
@@ -322,14 +335,18 @@ def merge_lines(
             small = min((ax1 - ax0) * (ay1 - ay0), (bx1 - bx0) * (by1 - by0))
             if small > 0 and ix * iy > float(cfg.merge_overlap_ratio) * small:
                 uf2.union(gi, gj)
-
-    groups2: dict[int, list[int]] = {}
+    groups: dict[int, list[int]] = {}
     for gi, g in enumerate(merged):
-        groups2.setdefault(uf2.find(gi), []).extend(g)
+        groups.setdefault(uf2.find(gi), []).extend(g)
+    return list(groups.values())
 
-    # (3) 气泡框高度重合的组一定是"同一个气泡里的两段"（label 判歪、或 OCR 框跨了气泡边缘）。
-    #     这一遍专门兜住"同一处画出两段译文"的叠字，是最狠的一刀。
-    keys = list(groups2.values())
+
+def _merge_same_bubble(lines: list[Region], keys: list[list[int]],
+                       bubbles: list, tight: bool, lean: bool) -> list[list[int]]:
+    """(3b) 气泡框高度重合的组一定是同一个气泡里的两段（label 判歪、OCR 跨边缘）。
+
+    这一遍专门兜住"同一处画出两段译文"的叠字。lean=True 时跳过。
+    """
     uf3 = UnionFind(len(keys))
     for a in range(len(keys)):
         if lean:
@@ -342,8 +359,8 @@ def merge_lines(
             if not bb:
                 continue
             if _iou(ba, bb) < _SAME_BUBBLE_IOU:
-                # 同一气泡被切成两段时，两个"气泡框"经常是同一片白的不同裁剪，
-                # IoU 只有 0.26 左右（2.png 实测），用"文字框落在对方气泡框里"补一刀。
+                # 同一气泡被切成两段时，两个气泡框经常是同一片白的不同裁剪，
+                # IoU 只有 0.26 左右，用"文字框落在对方气泡框里"补一刀。
                 ax0, ay0, ax1, ay1 = _bbox([lines[k] for k in keys[a]])
                 bx0, by0, bx1, by1 = _bbox([lines[k] for k in keys[b]])
                 ca = _inside_frac((ax0, ay0, ax1, ay1), bb)
@@ -374,22 +391,25 @@ def merge_lines(
                 continue
             if _sparse_ratio([lines[k] for k in keys[a] + keys[b]]) > _SPARSE_MAX:
                 continue
-            # 嵌套护栏的豁免：两组的气泡框 IoU ≥ 0.4 = 同一个泡被字笔画切成
-            # 两块（白区连通域被字分开），必须合——否则小块组会在 _sanitize
-            # 里被气泡框去重丢掉（11 号蓝泡「Eh...」行实测）。真嵌套泡（一大
-            # 一小）已被上面的 2.2 倍面积门挡住，不受影响。
+            # 气泡框 IoU ≥ 0.4 = 同一个泡被字笔画切成两块，必须合（否则小块组
+            # 会在 _sanitize 里被气泡框去重丢掉）；真嵌套泡已被 2.2 倍面积门挡住。
             if _iou(ba, bb) >= 0.40:
                 uf3.union(a, b)
                 continue
             if small and inter / small > 0.75:
-                continue      # 一个完全套在另一个里面 = 嵌套气泡，各自排版
+                continue
             uf3.union(a, b)
     buckets: dict[int, list[int]] = {}
     for gi, g in enumerate(keys):
         buckets.setdefault(uf3.find(gi), []).extend(g)
+    return list(buckets.values())
 
+
+def _build_regions(lines: list[Region], buckets: list[list[int]],
+                   bubbles: list, fills: list, labels: list[int]) -> list[Region]:
+    """把最终分组合成 Region：文字、朝向、字色、气泡范围。"""
     out: list[Region] = []
-    for idx in buckets.values():
+    for idx in buckets:
         g = [lines[k] for k in idx]
         vertical = mostly_vertical(g)
         ordered = _dedupe_lines(sort_group(g, vertical))
@@ -404,8 +424,7 @@ def merge_lines(
             prob=float(np.mean([r.prob for r in ordered])),
             lines=ordered,
         )
-        # 字色随行：合并组的字色 = 组内第一个采到色的行。行级采样色在
-        # onnx_ocr._sample_colors 里，不传上来 render 只能黑/白二选一（2026-11-13 教训）。
+        # 字色随行：取组内第一个采到色的行，否则 render 只能黑/白二选一
         fg = _group_fg(ordered)
         if fg is not None:
             reg.fg_color = fg
