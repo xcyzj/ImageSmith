@@ -114,9 +114,8 @@ _V_ROTATE = set("ー")
 
 # 竖排里**保持字形自带位置**（右上）的：句号、逗号、顿号 —— 中文竖排的句读惯例。
 # 其余竖排符号（！？…—～：；）要按墨迹居中：︕ 的墨迹本来贴在格子右侧，
-# 不居中就会读成"右对齐"（用户 2026-11-16 指出：同一个 ！ 有的居中有的偏左）。
-# 默认：句读（。，、）保留字形自带的**右上**位置 —— 用户 2026-11-16 17:22 试过
-# 全居中后判定"感觉一般"，改回 v17 观感。`HY_V_CENTER_ALL=1` 可切到全居中 A/B。
+# 不居中就会读成"右对齐"。默认：句读（。，、）保留字形自带的**右上**位置，
+# 其余符号按墨迹居中。`IMAGESMITH_V_CENTER_ALL=1` 可切到全居中 A/B。
 _V_KEEP_POS: set[str] = set() if env_flag("V_CENTER_ALL") else {"︒", "︐", "︑"}
 
 
@@ -127,8 +126,8 @@ def _ink_offset(font, ch: str) -> tuple[float, float]:
     """字形墨迹中心相对 (anchor="la") 锚点的偏移，按 (字体, 字) 缓存。
 
     不能用 `font.getbbox()`：它给的是**排版框**（按步进/行高算），不是墨迹框。
-    实测 `︕` 用 getbbox 居中后仍偏右 10px、`︴` 偏左 20px，所以这里直接渲染
-    一次量墨迹（每个字形只算一次，页内唯一符号也就十来个）。
+    getbbox 给的是排版框，居中后仍会偏；所以这里直接渲染一次量墨迹
+    （每个字形只算一次，页内唯一符号也就十来个）。
     """
     key = (id(font), ch)
     hit = _INK_OFF.get(key)
@@ -581,7 +580,7 @@ def _mask_balloon_like(mask, box) -> bool:
     字形之间、行与行之间都是空的，填充率只有 0.31–0.49（17 号区4 0.47、
     18 号区2 0.49、24 号区18 0.31）。后者拿去求"逐行可用段"只会算出一根
     窄条（17 区4：27px vs 框宽 124px），字号按框宽选出来就必然溢出。
-    实测 81 区分布：≥0.74 有 77 个，<0.5 只有 3 个 → 0.55 卡在中间。
+    81 区样本：≥0.74 有 77 个，<0.5 只有 3 个 → 0.55 卡在中间。
     """
     if mask is None or box is None:
         return False
@@ -678,13 +677,13 @@ def _stroke_side(region, gray, box, ink) -> int:
          LaMa 会把文字区抹平，块内 std 只有 17–22，按块内 std≥25 判会漏掉 24 号一半的透明泡。
       ② 即使在 flat 上，字色与底图灰度差 < 70（浅灰字压浅灰底）也补一圈反字色边。
 
-    `HY_STROKE_SRC=halo` 可切成“只看原文有没有描边”（`region.halo`，
+    `IMAGESMITH_STROKE_SRC=halo` 可切成“只看原文有没有描边”（`region.halo`，
     signals.assign 用原图量的环峰极性）；该模式下 halo=0 的区仍走上面两段。
 
     ⚠️ 不要再按“底图 std ≥ 12 判纹理”：纯白气泡的纸纹与 JPEG 噪声（std 13–18）
     会被当成画面，给纯色泡加白描边（24 号实测误判 13 个区）。
     """
-    # `HY_STROKE_SRC=halo` 时优先用原文描边极性；halo=0 的区继续走下面的默认判据。
+    # `IMAGESMITH_STROKE_SRC=halo` 时优先用原文描边极性；halo=0 的区继续走下面的默认判据。
     if env_str("STROKE_SRC") == "halo":
         side = int(getattr(region, "halo", 0) or 0)
         if side != 0:
@@ -990,13 +989,13 @@ def _render_region(ctx: _RenderCtx, item: tuple) -> None:
     bx0, by0, bx1, by1 = box
     shape_mask = _shape_mask_for(region)
     # —— 旋转（C）：原文框是斜的（检测器给了定向四点），就转到局部坐标系排，
-    # 画在临时图层上、再整体旋回来贴回原图。`HY_ROTATE=1` 才启用。
+    # 画在临时图层上、再整体旋回来贴回原图。默认启用，IMAGESMITH_NO_ROTATE=1 可关闭。
     region_rot = float(getattr(region, "angle", 0.0) or 0.0)
     layer = pil_target = None
     rot_center = None
     # 默认开启（2026-11-16）：只在 |angle| ≥ 8° 且检测器给了定向四点时才走这条路，
     # 全量 36 页里仅 3 个区命中（16 区1 −17.1°、07 区10 −17.1°、24 区8 −25.9°）。
-    # `HY_NO_ROTATE=1` 可关闭。
+    # `IMAGESMITH_NO_ROTATE=1` 可关闭。
     if abs(region_rot) >= 8.0 and not env_flag("NO_ROTATE"):
         pts = np.vstack([np.asarray(l.quad, np.float32)
                          for l in (region.lines or [region])])
@@ -1065,7 +1064,7 @@ def _render_region(ctx: _RenderCtx, item: tuple) -> None:
             top_ = max(2.0, min(top_, page_h - block_h_ - 2.0))
             # 整块形状约束：逐列只约束了 y，列的 x 位置仍按矩形框均匀排布。
             # 水滴形/椭圆右侧与下部收窄时，最右列和末行会贴到弧线上
-            # （用户 18:54 指出的 35 号蓝泡）。这里把整块外接矩形 clamp
+            # （水滴形/椭圆右侧与下部收窄时）。这里把整块外接矩形 clamp
             # 进 mask 的 x/y 可用段；字号、列距、逐列 y 约束全都不变。
             if shape_mask is not None:
                 half = step_ / 2.0
@@ -1150,11 +1149,10 @@ def _render_region(ctx: _RenderCtx, item: tuple) -> None:
     # 描边的判定与字号无关，先算出来（收缩循环要按它决定是否放弃缩字）
     side = _stroke_side(region, gray, (bx0, by0, bx1, by1), ink)
     size_now, font, cells, extra = plan(size)
-    # 缩字仍然对所有区生效：曾经试过"有描边的区不缩"，那是为了救 24 号一个
-    # 合并后的云朵泡，结果把"不缩字"的风险摊到了所有 lama 区（全局放宽、未验证）。
-    # 用户 2026-11-16 19:24 决定回退，保留局部规则而不是全局特例。
-    # 收缩循环**默认关闭**（2026-11-16 实测：触发 11% 的区，且全部是第一轮就 100% 坏格，
-    # 缩到下限也救不了可读性 —— 纯损失）。`HY_SHRINK=1` 可开回来做 A/B。
+    # 缩字对所有区生效：试过"有描边的区不缩"，会把风险摊到所有 lama 区
+    # （全局放宽、未验证），所以保留局部规则而不是全局特例。
+    # 收缩循环**默认关闭**：触发时几乎全是第一轮就坏格，缩到下限也救不了
+    # 可读性，纯损失。`IMAGESMITH_SHRINK=1` 可开回来做 A/B。
     _shrink_on = (env_flag("SHRINK")
                   and not env_flag("NO_SHRINK"))
     while size_now > max(8, floor) and _shrink_on:

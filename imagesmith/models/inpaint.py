@@ -124,7 +124,7 @@ class Eraser:
               ctd_seg: np.ndarray | None = None,
               masks: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
         """masks: 可选 {id(region): (mask, stats)} —— 调用方已算好掩码时传进来，
-        避免重复计算（HY_OVERLAP 需要先按掩码判断"能否提前擦"）。"""
+        避免重复计算（overlap 模式需要先按掩码判断"能否提前擦"）。"""
         out = img.copy()
         full_mask = np.zeros(img.shape[:2], np.uint8)
         for region in regions:
