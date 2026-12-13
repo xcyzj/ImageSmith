@@ -49,7 +49,7 @@ class Region:
     orig_fs: float = 0.0        # 原文字号：lines[].quad 短边中位数（MMT generic.py:413 同款）
     has_outline: bool = False   # 原文有描边（= halo != 0，兼容旧字段）
     halo: int = 0               # 原图描边极性：1=亮描边(白)、-1=暗描边(黑)、0=无
-    halo_px: int = 0            # 原图描边实测厚度（px，原图尺度）
+    halo_px: int = 0            # 原图描边测得厚度（px，原图尺度）
     angle: float = 0.0          # 原文倾斜角（度，-45..45；0 = 轴对齐）
 
 

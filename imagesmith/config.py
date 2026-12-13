@@ -77,7 +77,7 @@ class Config:
     # 短时高占用可以接受，真正要治的是"闲置也不落"，所以这里保留 arena，
     # 每页跑完用 malloc_trim 把堆还回系统（见 core/mem.py）。
     ort_arena: bool = True
-    # 擦字 ROI 的最长边上限：AOT 的激活峰值随 ROI 面积超线性增长（实测 1600×1200 的 ROI
+    # 擦字 ROI 的最长边上限：AOT 的激活峰值随 ROI 面积超线性增长（大 ROI
     # 单次擦除峰值 1689MB / 9.95s；限制到 512 后 270MB / 1.67s，小气泡完全不受影响，
     # 只有压在画面上的大块拟声词/旁白会被先缩小再放大回来）。
     inpaint_max_edge: int = 512
@@ -90,7 +90,7 @@ class Config:
     # 低性能 NAS 上用它做 A/B，不要把关闭当成默认质量档。
     signals: bool = True
     # CTD 推理后端：auto 依次试 OpenVINO → OpenCV → ONNX Runtime；ov/opencv/ort 可强制。
-    # 同一份 ctd.onnx、同一 1024 输入（2026-12-12 实测）：NAS i3 上 OV 0.88s /
+    # 同一份 ctd.onnx、同一 1024 输入：NAS i3 上 OV 0.88s /
     # OpenCV 6.5s / ORT 1.31.1 17.9s；本机 5700X OV 0.42s / ORT 0.67s / OpenCV 1.0s。
     # OV 的输出与 ORT 逐像素一致（二值化 IoU 1.0），所以默认排最前。
     ctd_backend: str = "auto"
@@ -117,7 +117,7 @@ class Config:
     # 拟声词/音效字（ドン、ッ、キャッ…）：默认保持原文，不擦不译。
     translate_onomatopoeia: bool = True
     # 压图大字（封面标题这类艺术字压在插画上）：默认不擦不写。擦了必然毁图——
-    # 粗笔画遮住的画面面积太大，模型只能凭空发明内容（2026-11-13 封面实测）。
+    # 粗笔画遮住的画面面积太大，模型只能凭空发明内容（封面实测）。
     # 打开后恢复旧行为（照擦照译）。判据见 pipeline.is_art_text。
     erase_over_art: bool = False
     # 相切气泡（figure-8）里的同一句话：拼起来翻译再切回各自气泡
@@ -396,9 +396,9 @@ def _auto_threads(cfg: "Config") -> dict:
     """并发 > 1 且用户没指定 threads 时，自动按并发数切分线程。
 
     单页已经能占满物理核；如果只把 `max_concurrent` 调高、threads 仍是 0（auto，
-    每页开满），4 并发就是 64 线程抢 8 核 —— 实测比串行还慢（13.89s vs 10.53s
+    每页开满），4 并发就是 64 线程抢 8 核 —— 比串行还慢（13.89s vs 10.53s
     是单页 16 线程的代价）。所以并发 > 1 时给每页留出份额：
-    `threads = max(2, 逻辑核 // (2 × 并发))`（16 逻辑核实测最优：2 并发→4、4 并发→2）。
+    `threads = max(2, 逻辑核 // (2 × 并发))`（16 逻辑核最优：2 并发→4、4 并发→2）。
     显式设置过 threads 的用户不受影响。
     """
     if int(getattr(cfg, "max_concurrent", 1) or 1) <= 1:

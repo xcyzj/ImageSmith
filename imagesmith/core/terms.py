@@ -24,7 +24,7 @@ from difflib import SequenceMatcher
 
 log = logging.getLogger("imagesmith.terms")
 
-EVICT_PAGES = 30     # 连续 30 页未命中 → 驱逐（用户 2026-11-21 定）
+EVICT_PAGES = 30     # 连续 30 页未命中 → 驱逐（定标）
 CAP = 64             # 容量上限：满员挤最久未命中
 CONTAIN_RATIO = 0.8  # difflib 包含比门槛（吃 OCR 单字符误读）
 
