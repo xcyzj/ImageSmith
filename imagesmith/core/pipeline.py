@@ -32,7 +32,7 @@ log = logging.getLogger("imagesmith.pipeline")
 
 
 def _rect_hit(a, b) -> bool:
-    """两个矩形是否有面积交集（HY_OVERLAP 用它区分"可提前擦"与"相交区"）。"""
+    """两个矩形是否有面积交集（overlap 模式用它区分"可提前擦"与"相交区"）。"""
     ix = min(a[2], b[2]) - max(a[0], b[0])
     iy = min(a[3], b[3]) - max(a[1], b[1])
     return ix > 0 and iy > 0
@@ -338,10 +338,9 @@ class Pipeline:
         all_texts = [l.source_text or "" for r in regions for l in (r.lines or [r])]
         term_hits = self.terms.match(all_texts)
         ctx = {"image": page.image, "terms": self.terms.injection(term_hits)}
-        # —— 翻译 ∥ 擦除（HY_OVERLAP=1）：翻译是等网络（GIL 已释放），擦除吃 CPU，
+        # —— 翻译 ∥ 擦除（`IMAGESMITH_OVERLAP=1）：翻译是等网络（GIL 已释放），擦除吃 CPU，
         # 两者可真并行。默认开启，IMAGESMITH_NO_OVERLAP=1 可关回串行。
-        overlap = not (os.environ.get("IMAGESMITH_NO_OVERLAP")
-                       or env_flag("NO_OVERLAP"))
+        overlap = not env_flag("NO_OVERLAP")
         early: list[Region] = []
         late: list[Region] = []
         orig_before_erase = None

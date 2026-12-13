@@ -623,7 +623,7 @@ def merge_by_instance(regions: list[Region], cfg: Config) -> list[Region]:
     ⚠️ 实例 ≠ 气泡：Koharu 常把一个实例覆盖到相邻两三个气泡上，
     只靠几何会把它们并成一段、文本按 y 交叉成乱句。
     所以实例内先 `_bubble_clusters` 按气泡切簇，MST 只在簇内跑；文本按
-    「先泡、后行」拼接。`HY_NO_BUBBLE_GATE=1` 可关掉这两层（回退 v11）。
+    「先泡、后行」拼接。`IMAGESMITH_NO_BUBBLE_GATE=1` 可关掉这两层（回退 v11）。
 
     合并条件（保守）：同 direction、字色不冲突、拟声词标记一致、
     包围盒间隙 ≤ 组内行高中位数 × merge_gap_ratio、稀疏比不超 _SPARSE_MAX。
