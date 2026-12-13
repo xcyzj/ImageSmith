@@ -86,7 +86,7 @@ python -m imagesmith serve --port 8000
 | 图像 / 推理 | numpy、opencv-python-headless、onnxruntime、Pillow；**不依赖 torch**，模型按需加载 |
 | 翻译 | 百度 + 阿里云 / DeepL / 有道 / 彩云 / 微软 Azure（+ Papago 实验性）+ 一套 OpenAI 兼容客户端（ChatGPT / DeepSeek / Gemini / 智谱 GLM / Kimi / Groq / AtlasCloud / Sakura / Ollama），`urllib` 直连不引 SDK；未知翻译器返回 400 |
 | 前端 | **无构建链**：内置单页 UI（一个静态 HTML + 原生 JS）与 `/docs`（FastAPI Swagger）；不需要 Node，也不用打包 |
-| 测试 | pytest + FastAPI `TestClient`（httpx），236 个离线用例，不加载模型、不需要密钥 |
+| 测试 | pytest + FastAPI `TestClient`（httpx），242 个离线用例，不加载模型、不需要密钥 |
 | 打包 | Docker（`python:3.12-slim` + `fonts-noto-cjk`），模型挂载、不进镜像 |
 
 不引入 Node 是有意的：上游 `front/` 需要 Node 构建（+300MB），而我们的界面要么是别人的阅读器，要么一个静态单页就够（见 DESIGN §13.5、§13.6）。
@@ -96,7 +96,7 @@ python -m imagesmith serve --port 8000
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt
-.venv/Scripts/python -m pytest -q   # 236 passed，全部离线（FakePipeline 替身，不加载模型）
+.venv/Scripts/python -m pytest -q   # 242 passed，全部离线（FakePipeline 替身，不加载模型）
 ```
 
 ## 接口

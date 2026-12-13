@@ -20,6 +20,16 @@ ZS/
 backup/
 out/
 
+# —— 工作记录（AI 交接材料，不进开源仓库）——
+HY/
+RECORD.md
+HANDOFF.md
+TEST_IMAGES.md
+BASELINE.md
+
+# —— 本机对照实验（MMT / OV 基准，不进开源仓库）——
+bench/
+
 # —— 测试漫画（69M，版权图片，不进开源仓库）——
 test_images/
 
@@ -44,6 +54,9 @@ Thumbs.db
 # OpenVINO 编译缓存（运行时产物，几百 MB）
 .cache/
 
+# 临时 SSH 密钥（部署用，绝不入库）
+bench/_ssh/
+
 # —— 主目录特有的历史残留（11 月遗留，不进仓库）——
 backups/
 nas13/
@@ -52,11 +65,3 @@ nas14_sfx/
 pip-*/
 proto/
 test image/
-
-# —— 工作记录与实验（不进开源仓库）——
-HY/
-bench/
-RECORD.md
-HANDOFF.md
-TEST_IMAGES.md
-BASELINE.md
