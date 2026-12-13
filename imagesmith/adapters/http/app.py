@@ -471,6 +471,10 @@ def create_app(default_cfg: Config | None = None) -> FastAPI:
     def models():
         # 伪模型 id：客户端把它填进 model 字段即可，含义是"翻译这张图的文字"
         data = [
+            # 官方名：OpenAI Images 客户端（Flare 等）按这个名字选模型
+            {"id": "gpt-image-1", "object": "model", "created": 0, "owned_by": "imagesmith",
+             "description": "图片文字翻译（OpenAI Images 兼容名）"},
+            # 自定义名：早期接入方（ComicRead 等）还在用，保留兼容
             {"id": "image-translate", "object": "model", "created": 0, "owned_by": "imagesmith"},
             {"id": "image-translate-bubble", "object": "model", "created": 0, "owned_by": "imagesmith",
              "description": "只翻译气泡内文字，保留音效与压图拟声词"},
@@ -629,6 +633,31 @@ def _register_translate(app: FastAPI, base: Config, gate: _Gate) -> None:
         return Response(_encode_png(job.page.image), media_type="image/png")
 
 
+_OPENAI_LANG_REGIONS = (
+    ("zh-tw", "zh-tw"), ("zh-cn", "zh"), ("zh-hant", "zh-tw"), ("zh-hans", "zh"),
+    ("ja-jp", "ja"), ("en-us", "en"), ("en-gb", "en"), ("ko-kr", "ko"),
+)
+_OPENAI_LANG_WORDS = (
+    ("english", "en"), ("japanese", "ja"), ("korean", "ko"), ("chinese", "zh"),
+    ("中文", "zh"), ("英文", "en"), ("日文", "ja"),
+)
+
+
+def _target_lang_from_prompt(prompt: str) -> str | None:
+    """从 prompt 里识别目标语言：先认语言代码（客户端常传 "zh"/"ja"），再认语言名。"""
+    low = (prompt or "").lower()
+    for code, lang in _OPENAI_LANG_REGIONS:
+        if code in low:
+            return lang
+    for code in ("zh", "ja", "en", "ko"):
+        if re.search(rf"\b{code}\b", low):
+            return code
+    for word, lang in _OPENAI_LANG_WORDS:
+        if word in low:
+            return lang
+    return None
+
+
 def _register_openai(app: FastAPI, base: Config, gate: _Gate) -> None:
     """OpenAI Images 协议：edits 当翻译用，generations 挂告示牌。"""
     # ------------------------------------------------------------------
@@ -687,13 +716,9 @@ def _register_openai(app: FastAPI, base: Config, gate: _Gate) -> None:
             except _BadRequest as exc:
                 return _error_body(str(exc), 400, "invalid_image")
         overrides: dict = {}
-        # prompt 里允许塞"目标语言"的自然语言线索（例如 "translate to English"）
-        low = (prompt or "").lower()
-        for word, lang in (("english", "en"), ("japanese", "ja"), ("korean", "ko"),
-                           ("chinese", "zh"), ("中文", "zh"), ("英文", "en"), ("日文", "ja")):
-            if word in low:
-                overrides["target_lang"] = lang
-                break
+        lang = _target_lang_from_prompt(prompt)
+        if lang:
+            overrides["target_lang"] = lang
         cfg = base.merged(overrides)
         try:
             resolve_vision(cfg)
