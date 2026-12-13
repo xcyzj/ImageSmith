@@ -1,0 +1,37 @@
+# 镜像里只需要：requirements.txt + imagesmith/ + imagesmith.example.yml + 三份根文档。
+# 其余一律排除，避免把几个 GB 的验证产物塞进构建上下文（否则 docker build 先要打包 5GB）。
+
+# —— 运行时挂载，不烤进镜像 ——
+assets/
+bench/
+out/
+proto/
+_deploy/
+
+# —— 验证 / 实验 / 备份产物（体积大、与运行无关）——
+HY/
+ZS/
+对比/
+backup/
+test_images/
+docs/
+
+# —— 缓存与临时 ——
+**/__pycache__/
+*.pyc
+.git/
+.venv/
+tests/
+.pytest_cache/
+.pytest_tmp*/
+pytest-of-*/
+requirements-dev.txt
+.env
+debug/
+
+# —— 杂项 ——
+*.log
+*.bak
+*.bak_*
+.DS_Store
+Thumbs.db

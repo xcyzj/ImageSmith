@@ -1,0 +1,62 @@
+# —— 模型权重（1.1G，运行时挂载/下载，不进仓库）——
+assets/
+
+# —— 虚拟环境与缓存 ——
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.pytest_tmp*/
+pytest-of-*/
+
+# —— 密钥（含百度凭据，绝不入库）——
+.env
+
+# —— 各 AI 的验证产物（单批 90M，代码版本交给 git 本身）——
+HY/验证/
+ZS/
+对比/
+backup/
+out/
+
+# —— 测试漫画（69M，版权图片，不进开源仓库）——
+test_images/
+
+# —— 历史备份与杂项 ——
+*.bak
+*.bak_*
+debug/
+bench/*.local.*
+# —— 本机对照实验（Docker / MMT 沙盒）：只忽略产物，compose/脚本可入库 ——
+bench/work/
+bench/*/debug/
+bench/*/models/
+# 运行时解压目录与 wheel 缓存（本机测试用，几百 MB，绝不入库）
+bench/_ov/
+bench/_ovtmp/
+bench/_pt/
+bench/_cache/
+*.log
+.DS_Store
+Thumbs.db
+
+# OpenVINO 编译缓存（运行时产物，几百 MB）
+.cache/
+
+# —— 主目录特有的历史残留（11 月遗留，不进仓库）——
+backups/
+nas13/
+nas14/
+nas14_sfx/
+pip-*/
+proto/
+test image/
+
+# —— 工作记录与实验（不进开源仓库）——
+HY/
+bench/
+RECORD.md
+HANDOFF.md
+TEST_IMAGES.md
+BASELINE.md

@@ -1,0 +1,12 @@
+numpy>=1.24
+opencv-python-headless>=4.8
+onnxruntime>=1.16
+pillow>=10.0
+fastapi>=0.110
+uvicorn>=0.27
+click>=8
+python-multipart>=0.0.9
+# CTD 推理后端（可选但默认装）：NAS i3 上 17.9s → 0.88s，本机 1.6×。
+# 版本锁死，大版本会改 API；缺这个包时 backend.py 自动回退 ONNX Runtime，
+# 功能不受影响（只是 i3 上 CTD 会回到十几秒）。
+openvino==2026.5.1
