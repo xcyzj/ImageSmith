@@ -319,82 +319,12 @@ class Pipeline:
         timing: dict[str, float] = {}
         t_all = time.perf_counter()
 
-        # 1 detection
-        self.bus.stage("detection", 0.05)
-        t = time.perf_counter()
-        quads, det_prob = self.ocr.detect_with_prob(page.image, cfg)
-        timing["detection"] = time.perf_counter() - t
-        self.bus.stage("ocr", 0.20)
-
-        # 2 ocr
-        t = time.perf_counter()
-        lines = self.ocr.recognize(page.image, quads, cfg, prob=det_prob)
-        # 行级字号分类：大字行（≥ART_LINE_RATIO×本页中位数）不与正文行合并。
-        # 只在无气泡框的页生效（见 merge_lines 的 no_bubble），30 号靠它把
-        # 拟声字与两句台词分开——原来它们被并成 20 行一块、整块判 arttext。
-        if lines:
-            _body = float(np.median([l.height for l in lines])) or 1.0
-            for l in lines:
-                l.sig["line_ratio"] = l.height / _body
-        timing["ocr"] = time.perf_counter() - t
+        # 1 detection + 2 ocr
+        lines, det_prob = self._detect_and_ocr(page, timing)
         self.bus.stage("textline_merge", 0.45)
 
         # 3 textline_merge（合并成气泡 + 找气泡范围）
-        t = time.perf_counter()
-        # 先按"行"判定它属于哪个白色气泡，再合并——顺序反了两个相切气泡会被并成一段
-        found = None
-        boxes = None
-        det_labels_kept = np.zeros(0, dtype=np.int64)
-        if cfg.bubble_detector != "off":
-            try:
-                # ③：拿 detector 原始三类（0/1=有气泡承载体，2=压图字），
-                # 保留框（0/1）仍只喂 assign_bubbles 做分组，行为不变
-                boxes, det_labels_kept = self.bubble.detect_raw(page.image, cfg.bubble_threshold)
-                if boxes:
-                    found = assign_bubbles(lines, boxes, page.image)
-            except Exception as exc:      # 缺模型/模型坏了都不该让整页失败
-                if cfg.bubble_detector == "always":
-                    raise
-                log.warning("bubble detector unavailable (%s); falling back to white regions", exc)
-        if found is None:
-            found = label_bubbles(page.image, lines)
-        # 白底连通域**只用于渲染/擦除参考，不能当"合并许可"**。
-        # 30 号实测：气泡检测器在这页一个框都没检出（阈值 0.3 → 0 个），退回白底
-        # 连通域后整格文字共享一个 label，`merge_lines` 的「同 label 无条件合并」
-        # 把 23 行并成一块，翻译后巨型中文盖住整个画格。
-        # 白底本身只说明"这片是白的"，不说明"这几行是一段话"——合并仍交给几何。
-        labels = [f[2] for f in found] if boxes else [-1] * len(lines)
-        regions = merge_lines(
-            lines,
-            cfg,
-            labels=labels,
-            bubbles=[f[0] for f in found],
-            fills=[f[1] for f in found],
-        )
-        if boxes:
-            for r in regions:
-                r.in_bubble = in_balloon(r.rect, boxes)
-        regions = _sanitize(regions)
-        # ③ 两路合并：擦除开始前用原图一次性算 region 级信号 + erase_mode
-        # （Koharu mask / m_std / det_cls / textured）。放在 keep_original 之前，
-        # is_art_text 的气泡证据豁免要消费它。
-        ctd_seg = None
-        try:
-            ctd_seg = signals.ctd_page_seg(page.image, backend=cfg.ctd_backend)
-            signals.assign(page.image, det_prob, regions, boxes or [], det_labels_kept,
-                           ctd_seg=ctd_seg)
-            # ③ 第一阶段：同一 Koharu 实例的 region 按几何确认后合并。
-            # 放在 translating 之前，译文按合并后的整段生成；擦除/排版共用新分组。
-            # HY_NO_INSTANCE_MERGE=1 可整段关闭，便于 A/B 与回退。
-            regions = merge_by_instance(regions, cfg)
-        except Exception:
-            log.exception("signals assign failed; erase_mode 退回默认 lama")
-        # 气泡框偶尔只是文字那一竖条（实测会长到隔壁气泡里去），先不启用
-        # 自动外扩；框不够宽时的表现是字排得紧，比越界可接受。
-        _ = grow_box
-        _mark_art_flags(page.image, regions)
-        page.regions = regions
-        timing["textline_merge"] = time.perf_counter() - t
+        regions, ctd_seg, boxes = self._merge_textlines(page, lines, det_prob, timing)
         self.bus.stage("translating", 0.55)
 
         # 4 translating
@@ -674,3 +604,72 @@ class Pipeline:
         page.meta["n_regions"] = len(regions)
         self.bus.stage("rendering", 1.0, "done")
         return page
+
+    def _detect_and_ocr(self, page: Page, timing: dict[str, float]) -> tuple[list, np.ndarray]:
+        """① 检测 + ② 识别；顺带给每行打字号比例，供 merge 判断大字行。"""
+        cfg = self.cfg
+        self.bus.stage("detection", 0.05)
+        t = time.perf_counter()
+        quads, det_prob = self.ocr.detect_with_prob(page.image, cfg)
+        timing["detection"] = time.perf_counter() - t
+        self.bus.stage("ocr", 0.20)
+
+        t = time.perf_counter()
+        lines = self.ocr.recognize(page.image, quads, cfg, prob=det_prob)
+        # 大字行（≥ART_LINE_RATIO×本页中位数）不与正文行合并；只在无气泡框的页生效
+        if lines:
+            body = float(np.median([ln.height for ln in lines])) or 1.0
+            for ln in lines:
+                ln.sig["line_ratio"] = ln.height / body
+        timing["ocr"] = time.perf_counter() - t
+        return lines, det_prob
+
+    def _merge_textlines(self, page: Page, lines, det_prob: np.ndarray,
+                         timing: dict[str, float]):
+        """③ 文本行 → 区域：气泡检测、几何合并、版面信号、实例合并。
+
+        返回 (regions, ctd_seg, boxes)。ctd_seg 留给翻译决策做覆盖率豁免；
+        boxes 用来区分"真气泡框"和"白底连通域框"（后者不可信）。
+        """
+        cfg = self.cfg
+        t = time.perf_counter()
+        found = None
+        boxes = None
+        det_labels_kept = np.zeros(0, dtype=np.int64)
+        if cfg.bubble_detector != "off":
+            try:
+                # detector 原始三类：0/1=有气泡承载体，2=压图字；保留框只喂分组
+                boxes, det_labels_kept = self.bubble.detect_raw(page.image, cfg.bubble_threshold)
+                if boxes:
+                    found = assign_bubbles(lines, boxes, page.image)
+            except Exception as exc:      # 缺模型/模型坏了都不该让整页失败
+                if cfg.bubble_detector == "always":
+                    raise
+                log.warning("bubble detector unavailable (%s); falling back to white regions", exc)
+        if found is None:
+            found = label_bubbles(page.image, lines)
+        # 白底连通域只作渲染/擦除参考，不能当"合并许可"：它只说明这片是白的，
+        # 不说明这几行是一段话——合并仍交给几何。
+        labels = [f[2] for f in found] if boxes else [-1] * len(lines)
+        regions = merge_lines(lines, cfg, labels=labels,
+                              bubbles=[f[0] for f in found],
+                              fills=[f[1] for f in found])
+        if boxes:
+            for r in regions:
+                r.in_bubble = in_balloon(r.rect, boxes)
+        regions = _sanitize(regions)
+        # 擦除前一次性算 region 级信号 + erase_mode（Koharu mask / m_std / det_cls /
+        # textured），is_art_text 的气泡证据豁免要消费它。
+        ctd_seg = None
+        try:
+            ctd_seg = signals.ctd_page_seg(page.image, backend=cfg.ctd_backend)
+            signals.assign(page.image, det_prob, regions, boxes or [], det_labels_kept,
+                           ctd_seg=ctd_seg)
+            # 同一 Koharu 实例的 region 按几何确认后合并；译文按合并后的整段生成
+            regions = merge_by_instance(regions, cfg)
+        except Exception:
+            log.exception("signals assign failed; erase_mode 退回默认 lama")
+        _mark_art_flags(page.image, regions)
+        page.regions = regions
+        timing["textline_merge"] = time.perf_counter() - t
+        return regions, ctd_seg, boxes
