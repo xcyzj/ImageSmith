@@ -1,12 +1,12 @@
 """PP-OCRv6 检测 + 识别（ONNX，纯 CPU）。
 
-要点（都是实测踩出来的，别改）：
+要点（别改）：
 - det 输入 mean=[0.485,0.456,0.406] / std=[0.229,0.224,0.225]，最长边缩放到 detection_limit
 - rec 输入高固定 48、宽动态，归一化 (x/255-0.5)/0.5
 - 字典 = ["blank"] + metadata["character"].split("\n") + [" "]；manga rec 没有 metadata，
   改读同目录 ppocrv6_dict.txt（19053 行 + blank + space，必须与输出类数对齐）
 - **竖排**：把框旋转 90° 再识别；日文多数逆时针胜出，但个别框顺时针
-  置信度更高（实测 4/5 页各 1 框），韩文路由必须沿用胜出的旋转方向
+  置信度更高，韩文路由必须沿用胜出的旋转方向
 - **韩文**：ocr 目录有 ko_rec.onnx + ko_dict.txt 时可选启用；JP rec 读韩文
   是汉字乱码，KO rec 读日/英文不产出谚文，按"KO 有谚文证据 + JP 无假名"路由。
   **页面级先验**（`ocr_lang_prior=auto`）：先用 3 个大框探出本页语种，其余框
@@ -57,7 +57,7 @@ def _ko_evidence(text: str, main_text: str = "") -> bool:
 
     原判据是 `n_hangul >= 2`，会漏掉单字拟声（`컥`/`쾅`）——韩漫里这类恰恰常见。
     改成比例判据，但单字情形要额外挡一道：主模型读出**纯拉丁**（如 `EH`）说明那
-    本来就是英文，KO 把 `EH` 读成 `태` 属于噪声（03 号实测踩到）。
+    本来就是英文，KO 把 `EH` 读成 `태` 属于噪声。
     """
     chars = _content_chars(text)
     if not chars:
@@ -115,7 +115,7 @@ def _sess(path: Path, threads: int, arena: bool = True,
 class PPOcr:
     def __init__(self, det_path: Path, rec_path: Path, threads: int = 0, arena: bool = True):
         # det 输入尺寸随页变化（动态形状），OV 每遇新形状都要重新编译，
-        # 实测反而从 0.96s 涨到 1.47s → 留 ORT；rec 同理（收益仅 2% 且要 metadata）。
+        # 反而更慢 → 留 ORT；rec 同理（收益仅 2% 且要 metadata）。
         self.det = _sess(det_path, threads, arena, prefer="ort")
         self.rec = _sess(rec_path, threads, arena, prefer="ort")
         self._det_in = self.det.get_inputs()[0].name
@@ -171,11 +171,11 @@ class PPOcr:
         """同 detect，但把文字概率图（原图分辨率，float32 0..1）一起返回。
 
         概率图是"贴字形掩码"的原料：矩形掩码在艺术字/压图文字上会把大块
-        画面圈进来（封面实测 72 万像素的合并掩码），概率图能贴着笔画走。
+        画面圈进来（封面大块合并掩码），概率图能贴着笔画走。
 
         卷轴页（长宽比 ≥ SCROLL_ASPECT 且超过 detection_limit）走纵向分块：
         整页缩到 2048 后字只剩几个像素，检测**静默漏掉九成台词**
-        （1204×17392 实测整页 7 行 vs 分块 40+ 行）。规则见 `models/tile.py`。
+        （整页 7 行 vs 分块 40+ 行）。规则见 `models/tile.py`。
         """
         limit = max(64, int(cfg.detection_limit))
         h, w = img.shape[:2]
@@ -287,7 +287,7 @@ class PPOcr:
 
         投票只看**韩文证据**，不看 `_choose` 的裁决：韩文行喂给主模型会吐出假名
         乱码（真实韩漫实测 `제 얼굴에...` → `212ト ス をインイ`），`_choose` 里的
-        "有假名就留主模型"会把整页判成日文。而 36 页日文实测没有任何一页的探测框
+        "有假名就留主模型"会把整页判成日文。而日文页的探测框
         里有 ≥2 个出现韩文证据，所以这个更宽的判据在日文侧是安全的。
         """
         if str(getattr(cfg, "ocr_lang_prior", "auto") or "auto").lower() == "off":
@@ -388,7 +388,7 @@ class PPOcr:
             tp = si[text].astype(np.float32)
             # 两簇法：`文字` 与 `描边/反锯齿` 本来就是两个颜色簇，取**离底色更远**的那簇。
             # 旧法「取最远 30% 再中位」会被白描边带偏：04 号「IT'S」、15/17 号黑字白边
-            # 都被采成 (255,255,255)，于是译文被染白（用户 2026-11-16 在 17 号指出）。
+            # 都被采成 (255,255,255)，于是译文被染白。
             # 白描边的面积常大于细笔画，30% 分位里白色占多数，中位就落到白上。
             crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 1.0)
             _, lab, cen = cv2.kmeans(tp, 2, None, crit, 3, cv2.KMEANS_PP_CENTERS)
@@ -403,7 +403,7 @@ class PPOcr:
         bgt = tuple(int(c) for c in bg)
         lum = lambda c: 0.114 * c[0] + 0.587 * c[1] + 0.299 * c[2]  # noqa: E731
         # 无彩暗色归位：细笔画的黑墨字采样出来永远是深灰（AA 混灰，中位数
-        # 到不了纯黑，p4 实测 fg=(59,64,68)），但印刷原稿的墨就是黑的——
+        # 到不了纯黑，p4 fg=(59,64,68)），但印刷原稿的墨就是黑的——
         # 无彩（通道散布≤20）且够暗（lum<80）就归位纯黑。真灰字 lum 更高不受影响。
         if max(fg) - min(fg) <= 20 and 0 < lum(fg) < 80:
             fg = (0, 0, 0)
@@ -477,7 +477,7 @@ class PPOcr:
         if nw < 8:
             # 极端长宽比（竖排条不旋转直接横读）：48px 高归一化后宽度不足 8px，
             # CNN 下采样会塌成 0 宽（{1,0} 崩溃）。这一候选注定读不出，直接放弃，
-            # 让竖排旋转候选（宽边变高）来读它。边缘重扫的细条实测会踩到。
+            # 让竖排旋转候选（宽边变高）来读它。边缘重扫的细条会踩到。
             return "", 0.0
         r = cv2.resize(crop, (nw, nh)).astype(np.float32) / 255.0
         x = np.transpose((r - 0.5) / 0.5, (2, 0, 1))[None]

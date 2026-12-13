@@ -5,7 +5,7 @@
 2. 网点/灰阶底 → 模型擦除（AOT / LaMa，按可用性选择）
 3. 压图拟声词  → 模型擦除 + 纹理回填（首期只做模型擦除）
 
-实测陷阱：
+已知陷阱：
 - AOT 的 reflect pad 在 ROI 短边 < 约 200px 时会报 "pre-pad exceeds maximum"
   → 先把短边放大到 >=200 再缩回
 - LaMa 不能整图 fp16/int8 全量量化，只能 weight-only（BN running_var ~ 48 万 > 65504）
@@ -137,7 +137,7 @@ class Eraser:
                 continue
             res = self._fill(out, region, mask, cfg, stats, prob)
             # 羽化宽度 = cfg.erase_feather（像素）。0 表示硬边（仍保留 1px 反锯齿由 sigma=0.5 完成）。
-            # 历史教训：原值固定 2.0，实测会在掩码外无条件多出 6px 半透明带，
+            # 历史教训：原值固定 2.0 会在掩码外多出半透明带，
             # 带内 1/4~2/3 的深色墨线被冲淡 → 气泡描边发虚、四角模糊。
             sigma = float(getattr(cfg, "erase_feather", 0.5) or 0.0)
             if sigma <= 0.0:
@@ -167,7 +167,7 @@ class Eraser:
           (内缩 3px) 直接整块涂底色，∪ CTD 字形兜底（捡 det 漏识别的行）。
 
         **工作窗裁剪**：全部计算在 region ∪ bubble 外扩 60px 的窗口坐标系里做
-        （坐标整体平移），掩码贴回页级——15 号（2358×3330）实测逐 region 的
+        （坐标整体平移），掩码贴回页级——逐 region 的
         整页 LAB/生长/CC 是擦除 44s 的主因，裁剪后成本 ∝ 工作窗面积。
         """
         h_full, w_full = img.shape[:2]
@@ -240,7 +240,7 @@ class Eraser:
             rect_mask = cv2.dilate(zt, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
             if bm_use is not None:
                 # 矩形大块填充向里缩 3px（不贴泡边/框线，08 号反馈）；
-                # 字形兜底用完整气泡形状（贴边的字照样擦，19 号残迹实测）
+                # 字形兜底用完整气泡形状（贴边的字照样擦）
                 bm_in = cv2.erode(bm_use, k3, iterations=3)
                 gd = g
                 if int((g > 0).sum()) >= 60:
@@ -254,7 +254,7 @@ class Eraser:
                 mask = cv2.dilate(g, cv2.getStructuringElement(
                     cv2.MORPH_ELLIPSE, (max(3, int(font * 0.3)) | 1,) * 2))
             else:
-                # CTD/prob 双沉默但 det/OCR 都读到了（05 号大页小字实测）→
+                # CTD/prob 双沉默但 det/OCR 都读到了（大页小字）→
                 # 掩码回退为文字块本身
                 mask = rect_mask.copy()
             if mask is not None:
@@ -292,7 +292,7 @@ class Eraser:
             if prob is not None:
                 seeds |= ((prob_w > 0.4) & (zone > 0)).astype(np.uint8) * 255
             if not seeds.any():
-                seeds = zone.copy()               # det/OCR 双认可的文字块（05 号实测）
+                seeds = zone.copy()               # det/OCR 双认可的文字块
             lab_img = cv2.cvtColor(img_w, cv2.COLOR_BGR2LAB).astype(np.float32)
             grown = _grow_anchored(lab_img, seeds, iters=max(4, font // 8), thresh=90.0)
             mask = (grown * 255).astype(np.uint8)
@@ -376,7 +376,7 @@ class Eraser:
         ring_uniform = _ring_is_uniform(stats)
         # 内部采样：掩码内"与背景色距离近"的像素 = "要被填掉的背景"本身（平涂取色用）。
         # 不能用 prob<0.2 排除文字——det 对低对比彩色字无响应，粉字像素会漏进来
-        # 把采样染成粉色（2026-11-13 白盒平涂偏粉实测），颜色距离才靠得住。
+        # 把采样染成粉色（白盒平涂偏粉），颜色距离才靠得住。
         int_color: np.ndarray | None = None
         int_uniform = False
         bgc = region.bg_color
@@ -460,7 +460,7 @@ class Eraser:
             h, w = nh, nw
         hc, wc = h, w   # 缩放后、补边前的尺寸（推理完裁回到这个窗口）
         # 补边不用"放大短边"来凑：极端横条（刊头 1177×66）先放大再压 512 会变成
-        # 512×29 的细丝，模型等于没看见内容（实测粉底上只抹一道灰）。replicate
+        # 512×29 的细丝，模型等于没看见内容（粉底上只抹一道灰）。replicate
         # 补边 + 推理完裁掉，两种模型都这么处理：
         # - AOT 的 reflect pad 在短边 < 约 200px 时报 "pre-pad exceeds maximum" → 补到 200
         # - 固定 512×512 的 LaMa → 四边补齐到 512（补边区掩码置 0，当上下文用）
@@ -545,7 +545,7 @@ class Eraser:
         mf = (mk > 0).astype(np.float32)[None, None]
         # 掩码区必须先清零再喂模型（对齐 MMT inpainting_lama_mpe.py:92 的
         # `img_torch *= (1 - mask_torch)`）。不清零时模型能直接看到原文像素，
-        # 于是"照抄"甚至"按周围笔画补全"出文字——实测 LaMa 把英文原文重绘回
+        # 于是"照抄"甚至"按周围笔画补全"出文字——LaMa 会把英文原文重绘回
         # 原处、把白衬衫上的小字脑补成粉色团，根因都是这个输入泄漏。
         # 清零后模型只在上下文里生成，掩码内才是真正的重建。
         imf = np.transpose(im.astype(np.float32) / 255.0, (2, 0, 1))[None] * (1.0 - mf)
@@ -568,7 +568,7 @@ def get_eraser(kind: str, model_dir: Path | None = None, threads: int = 0,
     """进程级擦字模型单例（按 kind / model_dir / threads 缓存）。
 
     为什么需要：`Eraser._session` 是**实例级**缓存，Pipeline 每次 new 一个就把
-    模型权重重新读一遍。实测同一张图在同一进程里连跑三次：3.83 / 3.25 / 3.33s，
+    模型权重重新读一遍。同一张图在同一进程里连跑三次耗时接近，
     差的 0.5–0.6s 就是重复加载 + 首次推理 warmup；13 张图串跑时这笔钱要付 13 次。
     常驻服务（FastAPI 后端、批量任务）更应该复用同一个 session。
 
@@ -592,7 +592,7 @@ def _cover_score(img: np.ndarray, region) -> tuple[float, float]:
 
     Δ = median(文字框内) − median(框外 25px 环)
       ≥ +20：坐在比周围亮的一块东西上（白气泡 / 半透浅底 / 灰气泡）
-      ≈   0：没有承载体——白字直接压在画面上（03 号无框对话实测 −1/0/0）
+      ≈   0：没有承载体——白字直接压在画面上（无框对话 −1/0/0）
       ≤ −20：坐在比周围暗的块上（黑底白字）
 
     std_hi = 框内最亮 30% 像素的标准差。这块"底"若是纯白/纯色，std 接近 0；
@@ -625,7 +625,7 @@ def _ring_stats(img: np.ndarray, zone: np.ndarray) -> tuple[float, float, np.nda
     这一圈回答两个问题：
     - 是不是"纸"（亮 + 低饱和）→ 决定平涂和矩形掩码（黑白漫画的老路线）
     - 是不是"均匀色"（色散小，不限明度饱和度）→ 粉色刊头这类均匀彩底，
-      平涂同样干净，比模型抹一道灰强得多（cover_v2 实测）
+      平涂同样干净，比模型抹一道灰强得多
     环太窄采不到像素时全按"不可信"处理：占比 0、色散拉满，走模型。
     """
     k = 9 | 1
@@ -722,7 +722,7 @@ def _glyph_mask(zone: np.ndarray, prob: np.ndarray, region: Region) -> np.ndarra
         # 竖排=列宽，同 MMT 四边形短边与 _ctd_attributed 口径）——仅 lama 区
         # （压在画面上，掩码必须贴字形免得 LaMa 凭空发明）。flat 区保持旧口径
         # 行框高：平涂色=均匀底色，掩码大毫发无损，贴字反而留 AA 边成残影
-        # （19 号竖排列实测：核 9px → 满页字残影；旧 81px 实心条带反而干净）。
+        # （竖排列：核 9px → 满页字残影；实心条带反而干净）。
         base = (y1 - y0) if region.erase_mode != "lama" else min(x1 - x0, y1 - y0)
         k = max(5, int(round(0.25 * max(4, base)))) | 1
         g = cv2.dilate(g, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
@@ -752,7 +752,7 @@ def _ctd_attributed(img: np.ndarray, ctd_seg: np.ndarray, region: Region) -> np.
       region 大 → 小重叠也算高比率）；
     - 距离门 = 1.0×min(字号, CC 短边)，仅作重叠率 ≤1e-2 的 fallback。原为
       dist < text_size（竖排页松 6~8 倍，邻泡白字划给本区喂泛洪）；曾试 MMT
-      的 0.5×，04 真值页漏框行 CC（距行框 18~35px）被拒→残影，实测 1.0×
+      的 0.5×，漏框行（距行框 18~35px）被拒→残影，1.0×
       恰好隔开救援（≤35px）与邻泡（≥58px）；
     - 膨胀 text_size = 该行已归属 CC 并集 bbox 短边 ∩ 字号（MMT 同款），
       0.3× 核从 38~43px 回到 ~13px——密集竖排不再被膨胀糊成实心
@@ -761,7 +761,7 @@ def _ctd_attributed(img: np.ndarray, ctd_seg: np.ndarray, region: Region) -> np.
       region 大窗口：09#0/#5 的泛洪（refined 4.7×/7.5× 于种子）发生在
       「窗口混入邻泡 + 深底 FGD/BGD 色模重叠 → 整窗翻 FGD」；
     - 泛洪护栏：精修结果 > 2.5×归属种子 或 > 窗口一半 → 弃精修退种子。
-      好案例实测 ≤1.22、泛洪 ≥4.69，阈值干净分开。MMT 的 DenseCRF 有 unary
+      好案例 ≤1.22、泛洪 ≥4.69，阈值干净分开。MMT 的 DenseCRF 有 unary
       锚定跑不远（双核最大位移 ~23px），grabCut 没锚，必须有这条。
     与 MMT 的两处有意偏差：CC 面积门仍对 region（行级门会拒掉整行的漏框行
     CC，04#5 救援依赖这条）；距离 fallback 量到最近行而非 argmax 行（零重叠
@@ -807,7 +807,7 @@ def _ctd_attributed(img: np.ndarray, ctd_seg: np.ndarray, region: Region) -> np.
             if d < nearest_dist:
                 nearest_dist, near_li = d, li
         unit = max(min(line_fonts[near_li], bw_, bh_), 10)
-        # 距离门 = 一个字号（≈行框短边）。实测分隔度（2026-11-15）：04 真值页
+        # 距离门 = 一个字号（≈行框短边）。分隔度：04 真值页
         # 漏框行/白描边 CC 距最近行框 18~35px（IT'S FATE 第三行 18/21/19、
         # TO YOUR 行 19/20/21），09 邻泡白字 CC ≥58px——1.0× 把两边分开。
         # 0.5×（MMT 原版）曾把救援拒掉→残影；MMT 敢用 0.5 是因为它的底掩码
@@ -850,12 +850,12 @@ def _ctd_attributed(img: np.ndarray, ctd_seg: np.ndarray, region: Region) -> np.
         cv2.grabCut(roi, gc, None, bgd, fgd, 3, cv2.GC_INIT_WITH_MASK)
         refined = ((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD)).astype(np.uint8) * 255
         # 精修只许长大不许缩小：assigned 是 CTD 文字证据，grabCut 无权删字。
-        # 23 号实测 line1 assigned=1138 refined=0（整行被判背景）→ 描边没人
+        # line1 assigned=1138 refined=0（整行被判背景）→ 描边没人
         # 管、肥字残影。归并种子后 grabCut 的角色只剩「往外加光晕/描边」。
         refined |= assigned[Y0:Y1, X0:X1]
         r_px = int((refined > 0).sum())
         # 泛洪护栏：grabCut 只许「精修」不许翻盘。阈值 4.0：18 号肥体美术字的
-        # 合法精修实测到 2.2×（描边吸涨），09 号泛洪 ≥4.69×——好/坏区间在
+        # 合法精修到 2.2×（描边吸涨），泛洪 ≥4.69×——好/坏区间在
         # 2.2~4.69 之间，2.5 会误杀合法精修（18 号残影事故）。配合逐行小窗
         # （泛洪上界=行窗）+ bubble_mask 裁剪，4.0 仍能拦住 09 式整泡泛洪。
         if r_px > max(4.0 * a_px, 40) or r_px > 0.5 * win_area:
