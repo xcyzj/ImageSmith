@@ -115,8 +115,8 @@ _V_ROTATE = set("ー")
 # 竖排里**保持字形自带位置**（右上）的：句号、逗号、顿号 —— 中文竖排的句读惯例。
 # 其余竖排符号（！？…—～：；）要按墨迹居中：︕ 的墨迹本来贴在格子右侧，
 # 不居中就会读成"右对齐"。默认：句读（。，、）保留字形自带的**右上**位置，
-# 其余符号按墨迹居中。`IMAGESMITH_V_CENTER_ALL=1` 可切到全居中 A/B。
-_V_KEEP_POS: set[str] = set() if env_flag("V_CENTER_ALL") else {"︒", "︐", "︑"}
+# 其余符号按墨迹居中。
+_V_KEEP_POS: set[str] = {"︒", "︐", "︑"}
 
 
 _INK_OFF: dict[tuple[int, str], tuple[float, float]] = {}
@@ -677,17 +677,9 @@ def _stroke_side(region, gray, box, ink) -> int:
          LaMa 会把文字区抹平，块内 std 只有 17–22，按块内 std≥25 判会漏掉 24 号一半的透明泡。
       ② 即使在 flat 上，字色与底图灰度差 < 70（浅灰字压浅灰底）也补一圈反字色边。
 
-    `IMAGESMITH_STROKE_SRC=halo` 可切成“只看原文有没有描边”（`region.halo`，
-    signals.assign 用原图量的环峰极性）；该模式下 halo=0 的区仍走上面两段。
-
     ⚠️ 不要再按“底图 std ≥ 12 判纹理”：纯白气泡的纸纹与 JPEG 噪声（std 13–18）
     会被当成画面，给纯色泡加白描边（24 号实测误判 13 个区）。
     """
-    # `IMAGESMITH_STROKE_SRC=halo` 时优先用原文描边极性；halo=0 的区继续走下面的默认判据。
-    if env_str("STROKE_SRC") == "halo":
-        side = int(getattr(region, "halo", 0) or 0)
-        if side != 0:
-            return side
     x0, y0, x1, y1 = [int(round(v)) for v in box]
     roi = gray[max(0, y0):max(0, y1), max(0, x0):max(0, x1)]
     if roi.size == 0:
@@ -715,9 +707,6 @@ def _stroke_px(size: int, side: int, measured: int = 0, orig_fs: float = 0.0) ->
     """
     if not side:
         return 0
-    if env_str("STROKE_SRC") == "halo" and measured > 0 and orig_fs > 0:
-        # 上限 3px：实测偶有 5px（18 号灰框），等比放大后过粗，观感反而脏
-        return max(1, min(3, int(round(measured * size / orig_fs))))
     return max(1, min(3, int(round(size * _STROKE_RATIO))))
 
 
@@ -888,37 +877,36 @@ def _grow_small(items: list, page: Page, cfg: Config, draw, gray: np.ndarray,
     """
     # 第二层（MTT）：字号被框压得太小的，试着把框往空白处长一档再重算。
     # 只在"明显偏小"时才试（占全部区的一成左右），避免每页多跑几十次二分。
-    if not env_flag("NO_GROW"):
-        small = max(int(cfg.font_size_readable) + 1, int(median * 0.72))
-        others = []
-        for r in page.regions:
-            if (r.target_text or "").strip():
-                others.append(tuple(float(v) for v in r.rect))
-        for k, (region, text, box, bw, bh, vertical, size) in enumerate(items):
-            if size > small:
-                continue
-            sm = _shape_mask_for(region)
-            own = tuple(float(v) for v in region.rect)
-            rest = [o for o in others if o != own]
-            best = (size, box, bw, bh)
-            # 原实现这里用的是 pass-1 循环遗留的 ink_i（永远是**最后一个区**的字色），
-            # 属于作用域泄漏。改为当前区自己的字色：_stroke_side 只用 ink_gray 决定
-            # 描边极性（±1），取反不影响 stroke 布尔值，所以拆函数时顺手修掉、行为不变。
-            ink_i = _ink_color(page.image, region, cfg)
-            bg = getattr(region, "bg_color", None)
-            level = (float(0.114 * bg[0] + 0.587 * bg[1] + 0.299 * bg[2])
-                     if bg else 255.0)          # BGR → 灰度
-            for cand in _grow_candidates(gray, box, rest, page_w, page_h, level):
-                cw, chh = cand[2] - cand[0], cand[3] - cand[1]
-                s2 = fit_font_size(draw, text, cw, chh, vertical, cfg,
-                                   shape_mask=sm, box=cand, region=region,
-                                   stroke=_stroke_side(region, gray, cand, ink_i) != 0)
-                if s2 > best[0]:
-                    best = (s2, cand, cw, chh)
-            if best[0] > size:
-                items[k] = (region, text, best[1], best[2], best[3], vertical, best[0])
-                # 扩张后的框要立刻参与占位：否则相邻两个小区各扩各的会撞上
-                others.append(tuple(float(v) for v in best[1]))
+    small = max(int(cfg.font_size_readable) + 1, int(median * 0.72))
+    others = []
+    for r in page.regions:
+        if (r.target_text or "").strip():
+            others.append(tuple(float(v) for v in r.rect))
+    for k, (region, text, box, bw, bh, vertical, size) in enumerate(items):
+        if size > small:
+            continue
+        sm = _shape_mask_for(region)
+        own = tuple(float(v) for v in region.rect)
+        rest = [o for o in others if o != own]
+        best = (size, box, bw, bh)
+        # 原实现这里用的是 pass-1 循环遗留的 ink_i（永远是**最后一个区**的字色），
+        # 属于作用域泄漏。改为当前区自己的字色：_stroke_side 只用 ink_gray 决定
+        # 描边极性（±1），取反不影响 stroke 布尔值，所以拆函数时顺手修掉、行为不变。
+        ink_i = _ink_color(page.image, region, cfg)
+        bg = getattr(region, "bg_color", None)
+        level = (float(0.114 * bg[0] + 0.587 * bg[1] + 0.299 * bg[2])
+                 if bg else 255.0)          # BGR → 灰度
+        for cand in _grow_candidates(gray, box, rest, page_w, page_h, level):
+            cw, chh = cand[2] - cand[0], cand[3] - cand[1]
+            s2 = fit_font_size(draw, text, cw, chh, vertical, cfg,
+                               shape_mask=sm, box=cand, region=region,
+                               stroke=_stroke_side(region, gray, cand, ink_i) != 0)
+            if s2 > best[0]:
+                best = (s2, cand, cw, chh)
+        if best[0] > size:
+            items[k] = (region, text, best[1], best[2], best[3], vertical, best[0])
+            # 扩张后的框要立刻参与占位：否则相邻两个小区各扩各的会撞上
+            others.append(tuple(float(v) for v in best[1]))
 
     return items
 
@@ -1149,24 +1137,6 @@ def _render_region(ctx: _RenderCtx, item: tuple) -> None:
     # 描边的判定与字号无关，先算出来（收缩循环要按它决定是否放弃缩字）
     side = _stroke_side(region, gray, (bx0, by0, bx1, by1), ink)
     size_now, font, cells, extra = plan(size)
-    # 缩字对所有区生效：试过"有描边的区不缩"，会把风险摊到所有 lama 区
-    # （全局放宽、未验证），所以保留局部规则而不是全局特例。
-    # 收缩循环**默认关闭**：触发时几乎全是第一轮就坏格，缩到下限也救不了
-    # 可读性，纯损失。`IMAGESMITH_SHRINK=1` 可开回来做 A/B。
-    _shrink_on = env_flag("SHRINK")
-    while size_now > max(8, floor) and _shrink_on:
-        bad = sum(
-            1
-            for cx, cy, cw, chh in cells
-            if not _patch_ok(gray, cx, cy, cw, chh, dark_ink)
-        )
-        if bad == 0:
-            break
-        size_now = max(floor, size_now - max(1, size_now // 10))
-        size_now, font, cells, extra = plan(size_now)
-    if size_now < size:
-        page.meta.setdefault("shrink", []).append((int(size), int(size_now),
-                                                   int(floor), len(text)))
 
     region.font_size = size_now
     # 描边：按 erase_mode 判（lama 才描），颜色取与字色相反的黑/白
