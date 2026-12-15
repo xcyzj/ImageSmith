@@ -1,5 +1,8 @@
 # ImageSmith 配置示例
 #
+# 本文件是「完整默认值参考」（所有字段 + 注释）。
+# Docker 里实际生效的是 config/imagesmith.yml（挂载到 /config），它只覆盖了其中几项。
+#
 # 查找顺序（后者覆盖前者）：
 #   1. 内置默认值
 #   2. 本文件（用 IMAGESMITH_CONFIG_FILE 指定，或放在 ./imagesmith.yml、/etc/imagesmith/config.yml）
