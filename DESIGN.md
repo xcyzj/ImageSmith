@@ -62,6 +62,13 @@
 
 ---
 
+**已验证客户端**：
+
+- **[ComicRead](https://github.com/hymbz/ComicReadScript)**：`/translate/with-form/image/stream` 帧流，直接可用
+- **[Flare](https://github.com/flaresocialapp/Flare)**：`/v1/images/edits`（OpenAI Images）；**需要反向代理（HTTPS）**——Flare 是 Android 应用，Android 默认禁止明文 HTTP（cleartext），直连 `http://` 会被系统拦
+
+---
+
 ## 5. 配置层
 
 **三层覆盖**：请求参数 > 服务端默认（环境变量 / config 文件）> 内置默认。
