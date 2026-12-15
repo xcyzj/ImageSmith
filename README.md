@@ -29,7 +29,7 @@
 
 ## 效果
 
-四页示例（DeepSeek 翻译，1280 宽）：左原文，右 ImageSmith 输出。（示例不会经常更新，不完全代表当前效果）译文按**气泡内接框**排版，字号是二分出来的最大可读字号；相切气泡的整句会切开、按原文比例分回各泡。
+四页示例（DeepSeek 翻译，1280 宽）：左原文，右 ImageSmith 输出。（示例不会经常更新，不完全代表当前效果）
 
 <table>
   <thead>
@@ -92,9 +92,9 @@
 
 设置气泡（高级选项 + 视觉开关 + 重置参数）与英文界面：
 
-| ![设置](docs/ui-shot-settings.png) | ![设置（英文）](docs/ui-shot-en-settings.png) |
-|---|---|
-| ![English](docs/ui-shot-en.png) | ![高级选项（英文）](docs/ui-shot-en-advanced.png) |
+| ![设置](docs/ui-shot-settings.png) | ![设置（英文）](docs/ui-shot-en-settings.png)   |
+| -------------------------------- | ----------------------------------------- |
+| ![English](docs/ui-shot-en.png)  | ![高级选项（英文）](docs/ui-shot-en-advanced.png) |
 
 高级选项：
 
@@ -134,46 +134,45 @@ python -m venv .venv
 
 ### 常用
 
-| 变量 | 默认 | 说明 |
-|---|---|---|
-| `IMAGESMITH_TRANSLATOR` | `baidu` | 翻译器 |
-| `IMAGESMITH_TARGET_LANG` | `zh` | 目标语言（zh / zh-TW / en / ja / ko） |
-| `IMAGESMITH_SOURCE_LANG` | `auto` | 源语言 |
-| `IMAGESMITH_TRANSLATOR_FALLBACK` | 空 | 兜底链（逗号分隔，如 `baidu,deepl`） |
+| 变量                               | 默认      | 说明                              |
+| -------------------------------- | ------- | ------------------------------- |
+| `IMAGESMITH_TRANSLATOR`          | `baidu` | 翻译器                             |
+| `IMAGESMITH_TARGET_LANG`         | `zh`    | 目标语言（zh / zh-TW / en / ja / ko） |
+| `IMAGESMITH_SOURCE_LANG`         | `auto`  | 源语言                             |
+| `IMAGESMITH_TRANSLATOR_FALLBACK` | 空       | 兜底链（逗号分隔，如 `baidu,deepl`）       |
 
 ### 翻译器与密钥
 
-| translator | 需要的环境变量 | 默认端点 / 模型 |
-|---|---|---|
-| `baidu` | `BAIDU_APP_ID` + `BAIDU_SECRET_KEY` | 百度 AI 翻译 |
-| `chatgpt`（别名 `openai`） | `OPENAI_API_KEY` | `OPENAI_API_BASE` / `OPENAI_MODEL`（gpt-4o-mini） |
-| `deepseek` | `DEEPSEEK_API_KEY` | `DEEPSEEK_API_BASE` / `DEEPSEEK_MODEL`（deepseek-chat） |
-| `custom_openai`（别名 `ollama`） | `CUSTOM_OPENAI_API_BASE`（必填）+ `CUSTOM_OPENAI_API_KEY`（可空） | `CUSTOM_OPENAI_MODEL`（qwen2.5:7b） |
-| `gemini`（别名 `google`） | `GEMINI_API_KEY` + `GEMINI_MODEL`（必填） | `GEMINI_API_BASE` |
-| `zhipu`（别名 `glm`） | `ZHIPU_API_KEY` + `ZHIPU_MODEL`（必填） | `ZHIPU_API_BASE` |
-| `kimi`（别名 `moonshot`） | `KIMI_API_KEY` + `KIMI_MODEL`（必填） | `KIMI_API_BASE` |
-| `groq` / `atlascloud` | `GROQ_API_KEY` / `ATLASCLOUD_API_KEY` | `*_API_BASE` / `*_MODEL` |
-| `aliyun`（别名 `alimt`） | `ALIYUN_MT_ACCESS_KEY_ID` + `ALIYUN_MT_ACCESS_KEY_SECRET` | 走官方 RPC `TranslateGeneral`；未开通时降级到 web 通道 |
-| `deepl` | `DEEPL_AUTH_KEY` | 自动选 free/pro（key 以 `:fx` 结尾走 free） |
-| `youdao` | `YOUDAO_APP_KEY` + `YOUDAO_SECRET_KEY` | `https://openapi.youdao.com/api` |
-| `caiyun` | `CAIYUN_TOKEN` | `https://api.interpreter.caiyunai.com/v1/translator` |
-| `microsoft`（别名 `azure`） | `AZURE_TRANSLATOR_KEY` | `AZURE_TRANSLATOR_ENDPOINT`；区域资源另配 `AZURE_TRANSLATOR_REGION` |
-| `papago`（默认关闭） | 不需要 key | 需 `IMAGESMITH_ENABLE_PAPAGO=1` 才出现 |
-| `sakura` | `SAKURA_API_BASE`（必填） | `SAKURA_MODEL`（sakura-v1.1） |
-| `none` | 不需要 | 只排版、不翻译 |
+| translator                   | 需要的环境变量                                                   | 默认端点 / 模型                                                    |
+| ---------------------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
+| `baidu`                      | `BAIDU_APP_ID` + `BAIDU_SECRET_KEY`                       | 百度 AI 翻译                                                     |
+| `chatgpt`（别名 `openai`）       | `OPENAI_API_KEY`                                          | `OPENAI_API_BASE` / `OPENAI_MODEL`（gpt-4o-mini）              |
+| `deepseek`                   | `DEEPSEEK_API_KEY`                                        | `DEEPSEEK_API_BASE` / `DEEPSEEK_MODEL`（deepseek-chat）        |
+| `custom_openai`（别名 `ollama`） | `CUSTOM_OPENAI_API_BASE`（必填）+ `CUSTOM_OPENAI_API_KEY`（可空） | `CUSTOM_OPENAI_MODEL`（qwen2.5:7b）                            |
+| `gemini`（别名 `google`）        | `GEMINI_API_KEY` + `GEMINI_MODEL`（必填）                     | `GEMINI_API_BASE`                                            |
+| `zhipu`（别名 `glm`）            | `ZHIPU_API_KEY` + `ZHIPU_MODEL`（必填）                       | `ZHIPU_API_BASE`                                             |
+| `kimi`（别名 `moonshot`）        | `KIMI_API_KEY` + `KIMI_MODEL`（必填）                         | `KIMI_API_BASE`                                              |
+| `groq` / `atlascloud`        | `GROQ_API_KEY` / `ATLASCLOUD_API_KEY`                     | `*_API_BASE` / `*_MODEL`                                     |
+| `aliyun`（别名 `alimt`）         | `ALIYUN_MT_ACCESS_KEY_ID` + `ALIYUN_MT_ACCESS_KEY_SECRET` | 走官方 RPC `TranslateGeneral`；未开通时降级到 web 通道                    |
+| `deepl`                      | `DEEPL_AUTH_KEY`                                          | 自动选 free/pro（key 以 `:fx` 结尾走 free）                           |
+| `youdao`                     | `YOUDAO_APP_KEY` + `YOUDAO_SECRET_KEY`                    | `https://openapi.youdao.com/api`                             |
+| `caiyun`                     | `CAIYUN_TOKEN`                                            | `https://api.interpreter.caiyunai.com/v1/translator`         |
+| `microsoft`（别名 `azure`）      | `AZURE_TRANSLATOR_KEY`                                    | `AZURE_TRANSLATOR_ENDPOINT`；区域资源另配 `AZURE_TRANSLATOR_REGION` |
+| `papago`（默认关闭）               | 不需要 key                                                   | 需 `IMAGESMITH_ENABLE_PAPAGO=1` 才出现                           |
+| `sakura`                     | `SAKURA_API_BASE`（必填）                                     | `SAKURA_MODEL`（sakura-v1.1）                                  |
+| `none`                       | 不需要                                                       | 只排版、不翻译                                                      |
 
 - 没配密钥的引擎在页面上**不显示**；请求里点名不认识的引擎返回 400 `unsupported_translator`
-- Gemini / 智谱 / Kimi 的模型名**故意不给默认值**（型号换代快）
 - **视觉直译**（可选）：`IMAGESMITH_<厂商>_VISION_MODEL`（如 `IMAGESMITH_DEEPSEEK_VISION_MODEL`）配上才有「视觉」档；`IMAGESMITH_VISION_MAX_EDGE` 默认 1024
 - 思考默认关闭（`thinking: disabled`），要开用 `IMAGESMITH_<厂商>_EXTRA_JSON`
 
 ### 并发与性能
 
-| 环境变量 | 默认 | 说明 |
-|---|---|---|
-| `IMAGESMITH_MAX_CONCURRENT` | `1` | 同时处理的页数。调高会同时占用更多 CPU 与内存 |
-| `IMAGESMITH_THREADS` | `0` | 每页 ONNX Runtime 线程数；`0` = 自动（占满物理核） |
-| `IMAGESMITH_MAX_QUEUE` | `32` | 排队上限，超出直接返回 503 |
+| 环境变量                        | 默认   | 说明                                  |
+| --------------------------- | ---- | ----------------------------------- |
+| `IMAGESMITH_MAX_CONCURRENT` | `1`  | 同时处理的页数。调高会同时占用更多 CPU 与内存           |
+| `IMAGESMITH_THREADS`        | `0`  | 每页 ONNX Runtime 线程数；`0` = 自动（占满物理核） |
+| `IMAGESMITH_MAX_QUEUE`      | `32` | 排队上限，超出直接返回 503                     |
 
 - 并发 > 1 且没显式设 `threads` 时自动分配：`threads = max(2, 逻辑核 // (2 × 并发))`
 - 4 核机器上并发几乎没有收益；内存随并发线性增长，小内存机器保持默认 `1`
@@ -181,61 +180,50 @@ python -m venv .venv
 
 ## 接口
 
-| 方法 | 路径 | 用途 |
-|---|---|---|
-| GET | `/healthz` | 健康检查（含 `rss_mb`） |
-| GET | `/v1/models` | 模型列表：`gpt-image-1`（OpenAI Images 客户端用）、`image-translate`、`image-translate-bubble` |
-| GET | `/v1/capabilities` | 声明表 + 当前默认值（参数类型/范围/枚举/标签、翻译器与擦字器可用性、上传上限） |
-| POST | `/translate/with-form/image/stream` | **ComicRead** 帧流：multipart `image` + `config`(MMT JSON)；帧 = 1 字节状态 + 4 字节大端长度 + 载荷 |
-| POST | `/translate/with-form/image` | 同上，一次性返回 PNG |
-| POST | `/v1/images/edits` | **OpenAI Images** 协议：multipart `image` 或 `image[]`（也支持 JSON + data URL）；prompt 写 "translate to English" 可改目标语言；返回 `{"created":..,"data":[{"b64_json":..}]}` |
-| POST | `/v1/images/generations` | 不支持文生图：固定 400 `unsupported_capability` |
-| GET | `/`、`/ui` | 单页 UI；`Accept: application/json` 时返回服务信息 JSON |
-| GET | `/debug/list`、`/debug/{in,out,meta}/{name}` | 抓包结果（`save_debug: true` 时落盘） |
+| 方法   | 路径                                          | 用途                                                                                                                                                          |
+| ---- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET  | `/healthz`                                  | 健康检查（含 `rss_mb`）                                                                                                                                            |
+| GET  | `/v1/models`                                | 模型列表：`gpt-image-1`（OpenAI Images 客户端用）、`image-translate`、`image-translate-bubble`                                                                           |
+| GET  | `/v1/capabilities`                          | 声明表 + 当前默认值（参数类型/范围/枚举/标签、翻译器与擦字器可用性、上传上限）                                                                                                                  |
+| POST | `/translate/with-form/image/stream`         | **ComicRead** 帧流：multipart `image` + `config`(MMT JSON)；帧 = 1 字节状态 + 4 字节大端长度 + 载荷                                                                          |
+| POST | `/translate/with-form/image`                | 同上，一次性返回 PNG                                                                                                                                                |
+| POST | `/v1/images/edits`                          | **OpenAI Images** 协议：multipart `image` 或 `image[]`（也支持 JSON + data URL）；prompt 写 "translate to English" 可改目标语言；返回 `{"created":..,"data":[{"b64_json":..}]}` |
+| POST | `/v1/images/generations`                    | 不支持文生图：固定 400 `unsupported_capability`                                                                                                                      |
+| GET  | `/`、`/ui`                                   | 单页 UI；`Accept: application/json` 时返回服务信息 JSON                                                                                                               |
+| GET  | `/debug/list`、`/debug/{in,out,meta}/{name}` | 抓包结果（`save_debug: true` 时落盘）                                                                                                                                |
 
-阶段名与上游逐字一致：`detection → ocr → textline_merge → translating → mask-generation → inpainting → rendering`。
-请求里的 `config` 可以是完整 MMT 配置 JSON（不认识的键忽略）。错误语义：参数错 400、管线内部失败 500、流式接口永远 200 + 状态 2 错误帧。
+
 
 ## 技术栈
 
-| 层 | 选择 |
-|---|---|
-| 语言 / 运行时 | **Python ≥3.10**（镜像用 3.12），单进程，无 Node、无数据库、无消息队列 |
-| HTTP 服务 | **FastAPI** + uvicorn，pydantic v2，python-multipart |
-| 图像 / 推理 | numpy、opencv-python-headless、onnxruntime、Pillow；**不依赖 torch** |
-| 翻译 | 百度 / 阿里云 / DeepL / 有道 / 彩云 / 微软 Azure（+ Papago 实验性）+ 一套 OpenAI 兼容客户端（ChatGPT / DeepSeek / Gemini / 智谱 GLM / Kimi / Groq / AtlasCloud / Sakura / Ollama），`urllib` 直连不引 SDK |
-| 前端 | **无构建链**：内置单页 UI（一个静态 HTML + 原生 JS）与 `/docs`（FastAPI Swagger） |
-| 测试 | pytest + FastAPI `TestClient`（httpx），**243 个离线用例**，不加载模型、不需要密钥 |
-| 打包 | Docker（`python:3.12-slim` + `fonts-noto-cjk`），镜像自带模型（约 1GB） |
+| 层        | 选择                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 语言 / 运行时 | **Python ≥3.10**（镜像用 3.12），单进程，无 Node、无数据库、无消息队列                                                                                                                          |
+| HTTP 服务  | **FastAPI** + uvicorn，pydantic v2，python-multipart                                                                                                                        |
+| 图像 / 推理  | numpy、opencv-python-headless、onnxruntime、Pillow；**不依赖 torch**                                                                                                             |
+| 翻译       | 百度 / 阿里云 / DeepL / 有道 / 彩云 / 微软 Azure（+ Papago 实验性）+ 一套 OpenAI 兼容客户端（ChatGPT / DeepSeek / Gemini / 智谱 GLM / Kimi / Groq / AtlasCloud / Sakura / Ollama），`urllib` 直连不引 SDK |
+| 前端       | **无构建链**：内置单页 UI（一个静态 HTML + 原生 JS）与 `/docs`（FastAPI Swagger）                                                                                                             |
+| 测试       | pytest + FastAPI `TestClient`（httpx），**243 个离线用例**，不加载模型、不需要密钥                                                                                                            |
+| 打包       | Docker（`python:3.12-slim` + `fonts-noto-cjk`），镜像自带模型（约 1GB）                                                                                                               |
 
-## 已知限制
 
-- 4.png「王サマイメージ」误译成「埃萨马」，「へえ」丢失；
-- 4.png 气泡左缘字形与描边连成 >800px，被当线画保护，旧字残留；
-- 3.png「3 POINTS IN SOCIAL」整行漏检；
-- 1.png 最左侧矩形旁白框的中文比原文宽，压到页边；
-- NAS 静置内存 450–600MB；擦字峰值靠 `inpaint_max_edge=512` 压在 270MB；
-- **G5（100 页 A/B 盲评）未执行**，素材未备；
-- **无鉴权、无 TLS、无限流**：定位是个人/家用 LAN 工具，对外暴露的风险与做法见 [DESIGN.md §19](DESIGN.md#19-安全模型2026-11-09)。
 
 ## 文档
 
-| 文件 | 内容 |
-|---|---|
-| [DESIGN.md](DESIGN.md) | 定位、目标 G0–G8、架构、配置与声明表、capabilities 契约、擦字/排版、安全模型、路线图、决策记录 |
-| [DEPLOY.md](DEPLOY.md) | Docker 部署、模型、配置、端口与反向代理、常见问题 |
-| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 更多示例、各阶段耗时 |
-| [docs/NOTES-ctd.md](docs/NOTES-ctd.md) | CTD 后端实验笔记 |
-| [README.md](README.md) | 本文 |
+| 文件                                       | 内容                                                        |
+| ---------------------------------------- | --------------------------------------------------------- |
+| [DESIGN.md](DESIGN.md)                   | 定位、目标 G0–G8、架构、配置与声明表、capabilities 契约、擦字/排版、安全模型、路线图、决策记录 |
+| [DEPLOY.md](DEPLOY.md)                   | Docker 部署、模型、配置、端口与反向代理、常见问题                              |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | 更多示例、各阶段耗时                                                |
 
 ## 借物表（摘要）
 
 - **代码移植**：[zyddnys/manga-image-translator](https://github.com/zyddnys/manga-image-translator)（GPL-3.0）——配置模型、排版、文本行合并、翻译器
 - **模型权重**：[PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）、[韩文 PP-OCRv5 rec](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx)（Apache-2.0）、[气泡检测 RT-DETR](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)（Apache-2.0）、[LaMa](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（MIT，CPU 兼容补丁）、[comic-text-detector](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，上游 GPL-3.0）、[Koharu YOLO26s-seg](https://huggingface.co/Liiesl/bubble-segment-onnx)（AGPL-3.0，用户口径「只开源不商用」）
-- **算法参考**：[koharu-rs/koharu](https://github.com/koharu-rs/koharu)（Apache-2.0/MIT）——竖排布局与避头尾思路（未复制代码）
+- **算法参考**：[koharu-rs/koharu](https://github.com/koharu-rs/koharu)（Apache-2.0）——竖排布局与避头尾思路（未复制代码）
 
 逐条许可与借用范围见 [DESIGN.md §16 借物表](DESIGN.md#16-借物表)。
 
 ## 许可
 
-GPL-3.0。因移植上游排版代码，本项目构成其衍生作品。
+GPL-3.0。因移植[zyddnys/manga-image-translator](https://github.com/zyddnys/manga-image-translator)部分代码，本项目构成其衍生作品。
