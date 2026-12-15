@@ -5,10 +5,10 @@
     python scripts/download_models.py                  # 下载到 ./models
     python scripts/download_models.py --dest /app/assets  # Docker 构建时用
 
-默认从 GitHub Release 拉模型包（见 DESIGN.md §16.2 借物表）：
+默认从 GitHub Release 拉模型包（见 DESIGN.md §12 借物表）：
     https://github.com/xcyzj/ImageSmith/releases/download/models-v1/models.tar.gz
 
-模型约 390MB，不进 git；二进制结构、来源、许可见 DESIGN.md §16.2。
+模型约 390MB，不进 git；二进制结构、来源、许可见 DESIGN.md §12.2。
 """
 from __future__ import annotations
 
