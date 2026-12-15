@@ -1,2 +1,3 @@
-pytest>=8.0
-httpx>=0.27
+# 版本锁定（与当前 .venv 一致）
+pytest==8.3.3
+httpx==0.27.2
