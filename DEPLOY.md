@@ -9,7 +9,7 @@
 ```bash
 docker run -d --name imagesmith \
   -p 8000:8000 \
-  -e BAIDU_APP_ID=xxx -e BAIDU_SECRET_KEY=yyy \
+  --env-file .env \
   -v "$PWD/config:/config:ro" \
   xcyzj/imagesmith:latest
 ```
@@ -17,8 +17,6 @@ docker run -d --name imagesmith \
 ### 方式 B：docker compose
 
 ```bash
-mkdir -p config
-cp imagesmith.example.yml config/imagesmith.yml
 cp .env.example .env      # 填密钥
 docker compose up -d
 ```

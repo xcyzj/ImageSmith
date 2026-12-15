@@ -89,7 +89,7 @@
 | `erase_feather` | 0.5 | 羽化 sigma |
 | `font_size_readable` | 12 | 可读性下限，不超过本页中位字号 1.15× |
 | `threads` / `max_concurrent` | 0 / 1 | 0 = 自动；瓶颈是翻译 API 往返 |
-| `host` | `127.0.0.1` | 默认只听本机（Docker 内由 compose 设 0.0.0.0） |
+| `host` | `127.0.0.1` | 默认只听本机（Docker 内由 config/imagesmith.yml 设 0.0.0.0） |
 | `max_queue` | 32 | 排队上限，满了 503 |
 | `cors_origins` | `*` | 默认放行任意来源（ComicRead 开箱可用） |
 
@@ -260,7 +260,7 @@ imagesmith/
 
 | 项 | 默认 | 行为 |
 |---|---|---|
-| `host` | `127.0.0.1` | 只监听回环（Docker 内由 compose 设 `0.0.0.0`，对外由端口映射决定） |
+| `host` | `127.0.0.1` | 只监听回环（Docker 内由 config/imagesmith.yml 设 `0.0.0.0`，对外由端口映射决定） |
 | `max_queue` | 32 | 满了 503，不把任务堆进内存 |
 | `cors_origins` | `*` | 默认放行任意来源（ComicRead 开箱可用）；`allow_credentials=False` |
 | `debug_endpoints` | `false` | `/debug/*` 不注册（`save_debug: true` 才开） |
