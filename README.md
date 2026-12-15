@@ -181,6 +181,9 @@ python -m venv .venv
 | GET  | `/v1/capabilities`                          | 声明表 + 当前默认值（参数类型/范围/枚举/标签、翻译器与擦字器可用性、上传上限）                                                                                                                  |
 | POST | `/translate/with-form/image/stream`         | **ComicRead** 帧流：multipart `image` + `config`(manga-image-translator JSON)；帧 = 1 字节状态 + 4 字节大端长度 + 载荷                                                                          |
 | POST | `/translate/with-form/image`                | 同上，一次性返回 PNG                                                                                                                                                |
+| POST | `/web/translate/stream`                 | 网页 UI 专用帧流：同 ComicRead；翻译后保存原图+译图到 `web_results/`（滚动 30 套） |
+| GET  | `/web/results`                             | 网页历史列表（`limit` / `offset`，默认 10） |
+| GET  | `/web/results/{name}`                      | 网页历史图片 |
 | POST | `/v1/images/edits`                          | **OpenAI Images** 协议：multipart `image` 或 `image[]`（也支持 JSON + data URL）；prompt 写 "translate to English" 可改目标语言；返回 `{"created":..,"data":[{"b64_json":..}]}` |
 | POST | `/v1/images/generations`                    | 不支持文生图：固定 400 `unsupported_capability`                                                                                                                      |
 | GET  | `/`、`/ui`                                   | 单页 UI；`Accept: application/json` 时返回服务信息 JSON                                                                                                               |
