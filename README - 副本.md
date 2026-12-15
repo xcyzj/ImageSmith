@@ -18,7 +18,7 @@
 
 ## 效果
 
-一页英文漫画（1280 宽，本机 Ryzen 5700X 4.0s）：左原文，右 ImageSmith 输出。译文按**气泡内接框**排版，字号是二分出来的最大可读字号；相切气泡的整句会切开、按原文比例分回各泡。
+漫画（本机 Ryzen 5700X）：左原文，右 ImageSmith 输出。（示例不会经常更新，不完全代表当前效果）
 
 | 原文                              | ImageSmith                     |
 | ------------------------------- | ------------------------------ |
@@ -44,19 +44,6 @@
 
 
 
-## 为什么这样设计
-
-| 取舍          | 选择                                   | 理由                                               |
-| ----------- | ------------------------------------ | ------------------------------------------------ |
-| 改造 MMT 还是重写 | **重写内核，只移植排版**                       | MMT 镜像 15GB、单页 57–63s、配置 100% 由前端决定，改不动          |
-| 检测/识别       | **PP-OCRv6_manga small（ONNX，23MB）**  | manga 专用 det/rec：斜排小字、单字语气词召回更好；同机 det+rec 仍是亚秒级 |
-| 韩文 OCR      | **可选加载 korean_PP-OCRv5 rec（13.4MB）** | 与日文共用 det；按框路由，无配置开关，文件放齐即启用，缺一个就只跑日文            |
-| 擦字          | **气泡平涂优先，非气泡才走模型**                   | 模型在纸色气泡里会把字「猜」回来，形成灰底残影；平涂 0 成本且干净               |
-| 排版框         | **气泡内接框，不是文字框**                      | 文字框会把字号卡死、竖排冲出气泡；内接框是「永不跨气泡」的结构性保证               |
-| 字号          | **二分查找最大可容字号**                       | 按行框估算必然偏小或撑破；二分 + 逐字格原图亮度校验才稳                    |
-| 气泡外拟声词      | **保持原文，不擦不写**                        | 平涂会盖掉背景线画、模型补不回笔触；画面完整优先于「全译」                    |
-| 模型存放        | **挂载，不烤进镜像**                         | 换模型不用重建镜像；镜像只留运行时与字体（≤600MB）                     |
-
 ## 技术栈
 
 | 层        | 选择                                                                                                                                                                                    |
@@ -69,7 +56,7 @@
 | 测试       | pytest + FastAPI `TestClient`（httpx），242 个离线用例，不加载模型、不需要密钥                                                                                                                            |
 | 打包       | Docker（`python:3.12-slim` + `fonts-noto-cjk`），模型挂载、不进镜像                                                                                                                               |
 
-不引入 Node 是有意的：上游 `front/` 需要 Node 构建（+300MB），而我们的界面要么是别人的阅读器，要么一个静态单页就够（见 DESIGN §13.5、§13.6）。
+
 
 ## 接口
 
@@ -85,8 +72,7 @@
 | GET  | `/`、`/ui`                                   | 浏览器与 ComicRead 给单页 UI；`Accept: application/json` 时给服务信息 JSON（连通性检查不受影响）。根路径 HTML 里带 `validTranslators` 数组，ComicRead 靠它填「翻译服务」下拉         |
 | GET  | `/debug/list`、`/debug/{in,out,meta}/{name}` | 抓包结果（`save_debug: true` 时落盘），文件名白名单防穿越                                                                                                  |
 
-阶段名与上游逐字一致：`detection → ocr → textline_merge → translating → mask-generation → inpainting → rendering`。
-请求里的 `config` 可以是完整的 MMT 配置 JSON——不认识的键忽略、不认识的枚举保留服务端默认。错误语义：参数错 400、管线内部失败 500、**流式接口永远 200 + 状态 2 错误帧**（免得阅读器把失败当网络故障）。
+
 
 ## Docker
 
@@ -100,7 +86,9 @@ curl http://127.0.0.1:8000/healthz
 ```
 
 镜像只装运行时 + 中日文字体，**模型不烤进镜像**（挂载 `/app/assets`），目标 ≤600MB。
-所有开关都走 `IMAGESMITH_<字段名大写>` 环境变量或 `/config/imagesmith.yml`。
+所有开关都走 `IMAGESMITH_<字段名大写>` 环境变量或 `/config/imagesmith.yml
+
+
 
 ## 配置
 
@@ -117,6 +105,8 @@ python -m imagesmith translate --print-config          # 打印最终生效配�
 配置文件名查找顺序：`--config` 指定 → `IMAGESMITH_CONFIG_FILE` → `imagesmith.yml/yaml`、`config.yml/yaml` → `/etc/imagesmith/config.yml`。
 
 内置默认值与理由见 [DESIGN.md §6.4](DESIGN.md#64-我们自己的默认值2026-11-09)；客户端显式下发时以客户端为准。
+
+
 
 ### 并发与性能
 
@@ -147,6 +137,8 @@ python -m imagesmith translate --print-config          # 打印最终生效配�
   小内存机器建议保持默认 1；
 - 单页内部还有一个「翻译 ∥ 擦除」的自动重叠（默认开启），不需要调参；如需完全串行排查问题，
   设 `IMAGESMITH_NO_OVERLAP=1`。
+
+
 
 ### 翻译器与密钥
 
@@ -214,25 +206,7 @@ IMAGESMITH_DEEPSEEK_EXTRA_JSON='{"thinking":{"type":"enabled"}}'   # 开思考
 IMAGESMITH_DEEPSEEK_EXTRA_JSON='{"thinking":null}'                 # 连这个键都不发
 ```
 
-## 核心决策
 
-| 项   | 决策                                               | 理由                                            |
-| --- | ------------------------------------------------ | --------------------------------------------- |
-| OCR | PP-OCRv6_manga small（ONNX，23MB；可选韩文 rec +13.4MB） | 斜排小字/单字召回更好；i3 上仍是亚秒级，比上游自研自回归 OCR 快一个量级      |
-| 擦字  | 自写：气泡平涂分级 + LaMa ONNX                            | 上游模块只是 torch 包装，无算法价值                         |
-| 排版  | 移植上游 `text_render.py`                            | 排版是它唯一不可替代的长板，且同语言可直接移植                       |
-| 基底  | 新建仓库，代码与规格来自上游                                   | 不继承 `front/`、`MangaStudio`、torch 依赖图与 15GB 镜像 |
-| 语言  | Python 单栈                                        | 排版要移植（Python），OCR/擦字走 ONNX（语言无关）              |
-
-## 已知限制
-
-- 4.png「王サマイメージ」误译成「埃萨马」，「へえ」丢失；
-- 4.png 气泡左缘字形与描边连成 >800px，被当线画保护，旧字残留；
-- 3.png「3 POINTS IN SOCIAL」整行漏检；
-- 1.png 最左侧矩形旁白框的中文比原文宽，压到页边；
-- NAS 静置内存 450–600MB；擦字峰值靠 `inpaint_max_edge=512` 压在 270MB；
-- **G5（100 页 A/B 盲评）未执行**，素材未备；
-- **无鉴权、无 TLS、无限流**：定位是个人/家用 LAN 工具，默认只听本机；对外暴露的风险与做法见 [DESIGN.md §19](DESIGN.md#19-安全模型2026-11-09)。
 
 ## 文档
 
@@ -253,4 +227,4 @@ IMAGESMITH_DEEPSEEK_EXTRA_JSON='{"thinking":null}'                 # 连这个�
 
 ## 许可
 
-GPL-3.0。因移植上游排版代码，本项目构成其衍生作品。
+GPL-3.0。因移植上游部分代码，本项目构成其衍生作品。
