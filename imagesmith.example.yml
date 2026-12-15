@@ -4,14 +4,14 @@
 #   1. 内置默认值
 #   2. 本文件（用 IMAGESMITH_CONFIG_FILE 指定，或放在 ./imagesmith.yml、/etc/imagesmith/config.yml）
 #   3. 环境变量 IMAGESMITH_<字段名大写>，例如 IMAGESMITH_TARGET_LANG=en
-#   4. 请求里带的 config JSON（ComicRead / MMT 客户端就是这种方式）
+#   4. 请求里带的 config JSON（ComicRead / manga-image-translator 客户端就是这种方式）
 #
 # Docker 里推荐：把本文件挂到 /config/imagesmith.yml，密钥走环境变量。
 
 # ---- 语言与翻译 ----
 target_lang: zh              # zh / zh-TW / en / ja / ko
 source_lang: auto            # auto 表示让检测到的文本决定
-translator: baidu            # baidu / chatgpt / deepseek / custom_openai / groq / atlascloud / sakura / none
+translator: baidu            # baidu / chatgpt / deepseek / custom_openai / gemini / zhipu / kimi / groq / atlascloud / aliyun / deepl / youdao / caiyun / microsoft / papago / sakura / none
 translator_opts: {}          # 覆盖 endpoint/model/key，优先于环境变量，如 {base_url: http://127.0.0.1:11434/v1, model: qwen2.5:7b}
 
 # ---- 检测 ----
@@ -36,9 +36,9 @@ bubble_model: ""             # 自定义 onnx 路径；空 = assets/.bubble_mode
 
 # ---- 擦字 ----
 inpainter: auto              # auto / flat / aot / lama / none
-mask_dilation: 7             # 掩码膨胀像素（对应 MMT 的 mask_dilation_offset）
+mask_dilation: 7             # 掩码膨胀像素（对应 manga-image-translator 的 mask_dilation_offset）
 inpaint_padding: 6           # ROI 外扩，避免把字边留下
-# 擦字 ROI 最长边上限：AOT 的峰值内存随 ROI 面积超线性增长。
+# 擦字 ROI 最长边上限：擦字模型（LaMa/AOT）的峰值内存随 ROI 面积超线性增长。
 # 实测 1600×1200 的 ROI 单次擦除峰值 1689MB / 9.95s；限制到 512 后 270MB / 1.67s。
 # 小气泡不受影响（本来就小于 512），只有压在画面上的大块拟声词会略糊。
 # 客户端下发 inpainter.inpainting_size 时会覆盖它（上限 2048，防 OOM 的保险丝）。
@@ -64,7 +64,7 @@ ort_arena: true
 verbose: false
 host: 127.0.0.1              # 默认只听本机；Docker 里由 compose 传 IMAGESMITH_HOST=0.0.0.0
 port: 8000                   # serve 端口
-max_concurrent: 1            # 同时翻译页数；1 = 与 MMT 一致（串行）
+max_concurrent: 1            # 同时翻译页数；1 = 与 manga-image-translator 一致（串行）
 max_queue: 32                # 排队上限；满了三个入口都返回 503 queue_full
 cors_origins: "*"            # 跨源：* = 放行任意来源（ComicRead 开箱可用）；也可填逗号分隔白名单收紧；空串 = 不注册 CORS
 
