@@ -18,6 +18,7 @@
 - [效果](#效果)
 - [界面](#界面)
 - [快速开始](#快速开始)
+- [开发](#开发)
 - [环境变量](#环境变量)
 - [接口](#接口)
 - [技术栈](#技术栈)
@@ -28,7 +29,7 @@
 
 ## 效果
 
-四页示例（DeepSeek 翻译，1280 宽）：左原文，右 ImageSmith 输出。译文按**气泡内接框**排版，字号是二分出来的最大可读字号；相切气泡的整句会切开、按原文比例分回各泡。
+四页示例（DeepSeek 翻译，1280 宽）：左原文，右 ImageSmith 输出。（示例不会经常更新，不完全代表当前效果）译文按**气泡内接框**排版，字号是二分出来的最大可读字号；相切气泡的整句会切开、按原文比例分回各泡。
 
 | 原文 | ImageSmith |
 |---|---|
@@ -72,6 +73,14 @@ docker compose up -d
 ```
 
 镜像自带 6 项模型（约 390MB），**开箱即用**；要换模型/覆盖，见 [DEPLOY.md](DEPLOY.md)。
+
+## 开发
+
+```bash
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt
+.venv/Scripts/python -m pytest -q     # 243 passed，全离线
+```
 
 ## 环境变量
 
