@@ -42,8 +42,6 @@
     <tr>
       <td align="center" width="50%">
         <a href="docs/sample-01-before.png"><img alt="01 Original" src="docs/sample-01-before.png" /></a>
-        <br />
-        <a href="#">(Source: TBD)</a>
       </td>
       <td align="center" width="50%">
         <a href="docs/sample-01-after.png"><img alt="01 Output" src="docs/sample-01-after.png" /></a>
@@ -52,8 +50,6 @@
     <tr>
       <td align="center" width="50%">
         <a href="docs/sample-14-before.png"><img alt="14 Original" src="docs/sample-14-before.png" /></a>
-        <br />
-        <a href="#">(Source: TBD)</a>
       </td>
       <td align="center" width="50%">
         <a href="docs/sample-14-after.png"><img alt="14 Output" src="docs/sample-14-after.png" /></a>
@@ -62,8 +58,6 @@
     <tr>
       <td align="center" width="50%">
         <a href="docs/sample-18-before.jpg"><img alt="18 Original" src="docs/sample-18-before.jpg" /></a>
-        <br />
-        <a href="#">(Source: TBD)</a>
       </td>
       <td align="center" width="50%">
         <a href="docs/sample-18-after.png"><img alt="18 Output" src="docs/sample-18-after.png" /></a>
@@ -72,8 +66,6 @@
     <tr>
       <td align="center" width="50%">
         <a href="docs/sample-24-before.png"><img alt="24 Original" src="docs/sample-24-before.png" /></a>
-        <br />
-        <a href="#">(Source: TBD)</a>
       </td>
       <td align="center" width="50%">
         <a href="docs/sample-24-after.png"><img alt="24 Output" src="docs/sample-24-after.png" /></a>
@@ -83,6 +75,8 @@
 </table>
 
 更多示例与各阶段耗时见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+
+> 示例图片版权归原作者所有，仅用于展示本工具的处理效果；如有侵权请联系删除。
 
 ## 界面
 
@@ -219,7 +213,7 @@ python -m venv .venv
 ## 借物表（摘要）
 
 - **代码移植**：[zyddnys/manga-image-translator](https://github.com/zyddnys/manga-image-translator)（GPL-3.0）——配置模型、排版、文本行合并、翻译器
-- **模型权重**：[PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）、[韩文 PP-OCRv5 rec](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx)（Apache-2.0）、[气泡检测 RT-DETR](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)（Apache-2.0）、[LaMa](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（MIT，CPU 兼容补丁）、[comic-text-detector](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，上游 GPL-3.0）、[Koharu YOLO26s-seg](https://huggingface.co/Liiesl/bubble-segment-onnx)（AGPL-3.0，用户口径「只开源不商用」）
+- **模型权重**：[PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）、[韩文 PP-OCRv5 rec](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx)（Apache-2.0）、[气泡检测 RT-DETR](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)（Apache-2.0）、[LaMa](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（MIT，CPU 兼容补丁）、[comic-text-detector](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，上游 GPL-3.0）、[Koharu YOLO26s-seg](https://huggingface.co/Liiesl/bubble-segment-onnx)（AGPL-3.0）
 - **算法参考**：[koharu-rs/koharu](https://github.com/koharu-rs/koharu)（Apache-2.0）——竖排布局与避头尾思路（未复制代码）
 
 逐条许可与借用范围见 [DESIGN.md §16 借物表](DESIGN.md#16-借物表)。
