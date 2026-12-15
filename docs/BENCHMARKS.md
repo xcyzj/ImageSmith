@@ -5,6 +5,7 @@
 - 环境：NAS（i3-8100，4 核），Docker 容器，CPU 推理；CTD 走 OpenVINO；翻译 DeepSeek
 - 输入：36 页漫画（01–36）
 - 并发：单页串行（max_concurrent=1）
+- 本机对照：Ryzen 5700X（同配置 + OpenVINO + DeepSeek）36 页平均 4.72s / 中位 4.25s（快速迭代用）
 - 总耗时：约 4 分 18 秒（36 页），每页 4.1–17.3s，平均 7.02s / 中位 6.37s
 
 ### 各阶段耗时（秒）
@@ -50,220 +51,148 @@
 
 ## 示例图（36 套）
 
-每套：原图在上、译图在下。
+每套：左原图、右译图（NAS + OpenVINO + DeepSeek 输出）。
 
 **01**
 
-<img src="benchmarks/01-before.jpg" width="640" />
-
-<img src="benchmarks/01-after.jpg" width="640" />
+<img src="benchmarks/01.jpg" width="1280" />
 
 **02**
 
-<img src="benchmarks/02-before.jpg" width="640" />
-
-<img src="benchmarks/02-after.jpg" width="640" />
+<img src="benchmarks/02.jpg" width="1280" />
 
 **03**
 
-<img src="benchmarks/03-before.jpg" width="640" />
-
-<img src="benchmarks/03-after.jpg" width="640" />
+<img src="benchmarks/03.jpg" width="1280" />
 
 **04**
 
-<img src="benchmarks/04-before.jpg" width="640" />
-
-<img src="benchmarks/04-after.jpg" width="640" />
+<img src="benchmarks/04.jpg" width="1280" />
 
 **05**
 
-<img src="benchmarks/05-before.jpg" width="640" />
-
-<img src="benchmarks/05-after.jpg" width="640" />
+<img src="benchmarks/05.jpg" width="1280" />
 
 **06**
 
-<img src="benchmarks/06-before.jpg" width="640" />
-
-<img src="benchmarks/06-after.jpg" width="640" />
+<img src="benchmarks/06.jpg" width="1280" />
 
 **07**
 
-<img src="benchmarks/07-before.jpg" width="640" />
-
-<img src="benchmarks/07-after.jpg" width="640" />
+<img src="benchmarks/07.jpg" width="1280" />
 
 **08**
 
-<img src="benchmarks/08-before.jpg" width="640" />
-
-<img src="benchmarks/08-after.jpg" width="640" />
+<img src="benchmarks/08.jpg" width="1280" />
 
 **09**
 
-<img src="benchmarks/09-before.jpg" width="640" />
-
-<img src="benchmarks/09-after.jpg" width="640" />
+<img src="benchmarks/09.jpg" width="1280" />
 
 **10**
 
-<img src="benchmarks/10-before.jpg" width="640" />
-
-<img src="benchmarks/10-after.jpg" width="640" />
+<img src="benchmarks/10.jpg" width="1280" />
 
 **11**
 
-<img src="benchmarks/11-before.jpg" width="640" />
-
-<img src="benchmarks/11-after.jpg" width="640" />
+<img src="benchmarks/11.jpg" width="1280" />
 
 **12**
 
-<img src="benchmarks/12-before.jpg" width="640" />
-
-<img src="benchmarks/12-after.jpg" width="640" />
+<img src="benchmarks/12.jpg" width="1280" />
 
 **13**
 
-<img src="benchmarks/13-before.jpg" width="640" />
-
-<img src="benchmarks/13-after.jpg" width="640" />
+<img src="benchmarks/13.jpg" width="1280" />
 
 **14**
 
-<img src="benchmarks/14-before.jpg" width="640" />
-
-<img src="benchmarks/14-after.jpg" width="640" />
+<img src="benchmarks/14.jpg" width="1280" />
 
 **15**
 
-<img src="benchmarks/15-before.jpg" width="640" />
-
-<img src="benchmarks/15-after.jpg" width="640" />
+<img src="benchmarks/15.jpg" width="1280" />
 
 **16**
 
-<img src="benchmarks/16-before.jpg" width="640" />
-
-<img src="benchmarks/16-after.jpg" width="640" />
+<img src="benchmarks/16.jpg" width="1280" />
 
 **17**
 
-<img src="benchmarks/17-before.jpg" width="640" />
-
-<img src="benchmarks/17-after.jpg" width="640" />
+<img src="benchmarks/17.jpg" width="1280" />
 
 **18**
 
-<img src="benchmarks/18-before.jpg" width="640" />
-
-<img src="benchmarks/18-after.jpg" width="640" />
+<img src="benchmarks/18.jpg" width="1280" />
 
 **19**
 
-<img src="benchmarks/19-before.jpg" width="640" />
-
-<img src="benchmarks/19-after.jpg" width="640" />
+<img src="benchmarks/19.jpg" width="1280" />
 
 **20**
 
-<img src="benchmarks/20-before.jpg" width="640" />
-
-<img src="benchmarks/20-after.jpg" width="640" />
+<img src="benchmarks/20.jpg" width="1280" />
 
 **21**
 
-<img src="benchmarks/21-before.jpg" width="640" />
-
-<img src="benchmarks/21-after.jpg" width="640" />
+<img src="benchmarks/21.jpg" width="1280" />
 
 **22**
 
-<img src="benchmarks/22-before.jpg" width="640" />
-
-<img src="benchmarks/22-after.jpg" width="640" />
+<img src="benchmarks/22.jpg" width="1280" />
 
 **23**
 
-<img src="benchmarks/23-before.jpg" width="640" />
-
-<img src="benchmarks/23-after.jpg" width="640" />
+<img src="benchmarks/23.jpg" width="1280" />
 
 **24**
 
-<img src="benchmarks/24-before.jpg" width="640" />
-
-<img src="benchmarks/24-after.jpg" width="640" />
+<img src="benchmarks/24.jpg" width="1280" />
 
 **25**
 
-<img src="benchmarks/25-before.jpg" width="640" />
-
-<img src="benchmarks/25-after.jpg" width="640" />
+<img src="benchmarks/25.jpg" width="1280" />
 
 **26**
 
-<img src="benchmarks/26-before.jpg" width="640" />
-
-<img src="benchmarks/26-after.jpg" width="640" />
+<img src="benchmarks/26.jpg" width="1280" />
 
 **27**
 
-<img src="benchmarks/27-before.jpg" width="640" />
-
-<img src="benchmarks/27-after.jpg" width="640" />
+<img src="benchmarks/27.jpg" width="1280" />
 
 **28**
 
-<img src="benchmarks/28-before.jpg" width="640" />
-
-<img src="benchmarks/28-after.jpg" width="640" />
+<img src="benchmarks/28.jpg" width="1280" />
 
 **29**
 
-<img src="benchmarks/29-before.jpg" width="640" />
-
-<img src="benchmarks/29-after.jpg" width="640" />
+<img src="benchmarks/29.jpg" width="1280" />
 
 **30**
 
-<img src="benchmarks/30-before.jpg" width="640" />
-
-<img src="benchmarks/30-after.jpg" width="640" />
+<img src="benchmarks/30.jpg" width="1280" />
 
 **31**
 
-<img src="benchmarks/31-before.jpg" width="640" />
-
-<img src="benchmarks/31-after.jpg" width="640" />
+<img src="benchmarks/31.jpg" width="1280" />
 
 **32**
 
-<img src="benchmarks/32-before.jpg" width="640" />
-
-<img src="benchmarks/32-after.jpg" width="640" />
+<img src="benchmarks/32.jpg" width="1280" />
 
 **33**
 
-<img src="benchmarks/33-before.jpg" width="640" />
-
-<img src="benchmarks/33-after.jpg" width="640" />
+<img src="benchmarks/33.jpg" width="1280" />
 
 **34**
 
-<img src="benchmarks/34-before.jpg" width="640" />
-
-<img src="benchmarks/34-after.jpg" width="640" />
+<img src="benchmarks/34.jpg" width="1280" />
 
 **35**
 
-<img src="benchmarks/35-before.jpg" width="640" />
-
-<img src="benchmarks/35-after.jpg" width="640" />
+<img src="benchmarks/35.jpg" width="1280" />
 
 **36**
 
-<img src="benchmarks/36-before.jpg" width="640" />
-
-<img src="benchmarks/36-after.jpg" width="640" />
+<img src="benchmarks/36.jpg" width="1280" />
