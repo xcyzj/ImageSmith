@@ -188,6 +188,13 @@ python -m venv .venv
 
 
 
+## 已验证客户端
+
+| 客户端 | 协议 | 说明 |
+|---|---|---|
+| [ComicRead](https://github.com/hymbz/ComicReadScript) | `/translate/with-form/image/stream`（帧流） | 直接可用 |
+| [Flare](https://github.com/flaresocialapp/Flare) | `/v1/images/edits`（OpenAI Images） | 需要反向代理（HTTPS）：Android 默认禁止明文 HTTP（cleartext），直连 `http://` 会被系统拦；前面加 Caddy/nginx 提供 TLS 即可 |
+
 ## 技术栈
 
 | 层        | 选择                                                                                                                                                                        |
