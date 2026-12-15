@@ -16,6 +16,11 @@ services:
     volumes:
       - ./config:/config:ro
       - ./debug:/app/debug
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
       IMAGESMITH_TRANSLATOR: ${IMAGESMITH_TRANSLATOR:-baidu}
       IMAGESMITH_TARGET_LANG: ${IMAGESMITH_TARGET_LANG:-zh}
