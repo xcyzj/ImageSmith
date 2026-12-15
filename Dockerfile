@@ -37,8 +37,6 @@ RUN if [ -n "$PIP_INDEX_URL" ]; then \
 
 COPY imagesmith ./imagesmith
 COPY scripts ./scripts
-COPY imagesmith.example.yml ./
-COPY README.md DESIGN.md DEPLOY.md ./
 
 # 模型随镜像：从 GitHub Release 拉模型包（6 项，约 390MB）解压到 /app/assets
 RUN python scripts/download_models.py --dest /app/assets
@@ -52,5 +50,5 @@ RUN useradd -m -u 10001 imagesmith && chown -R imagesmith:imagesmith /app
 USER imagesmith
 
 # 容器内必须听 0.0.0.0 才能被端口映射转发；对外暴露范围由宿主机绑定决定
-# （compose 默认 127.0.0.1:8000:8000；直接 docker run -p 则是所有网卡，请自己加 127.0.0.1:）
+# （compose 是 8000:8000 所有网卡；要只本机改成 127.0.0.1:8000:8000）
 CMD ["python", "-m", "imagesmith", "serve", "--host", "0.0.0.0", "--port", "8000"]

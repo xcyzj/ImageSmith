@@ -47,16 +47,16 @@
 
 ## 4. 接入层
 
-| 入口 | 路径 | 说明 |
-|---|---|---|
-| **ComicRead** | `POST /translate/with-form/image/stream` | 帧流：1 字节状态 + 4 字节大端长度 + 载荷；状态 0 结果图 / 1 进度 / 2 错误 / 3 排队 / 4 等待实例 |
-| | `POST /translate/with-form/image` | 同上，一次性返回 PNG |
-| **OpenAI Images** | `POST /v1/images/edits` | multipart `image` 或 `image[]`（也支持 JSON + data URL）；prompt 里 "translate to English" 可改目标语言；返回 `{"created":..,"data":[{"b64_json":..}]}` |
-| | `POST /v1/images/generations` | 不支持文生图：固定 400 `unsupported_capability` |
-| | `GET /v1/models` | `gpt-image-1`、`image-translate`、`image-translate-bubble` |
-| **网页 UI** | `GET /`、`/ui`、`POST /web/translate/stream`、`GET /web/results` | 单页 HTML（无 Node、无构建）；翻译后保存原图+译图到 `web_results/`（滚动 30 套），列表支持 `limit` / `offset` |
-| **CLI** | `imagesmith translate` | 批量与自动化 |
-| **能力** | `GET /v1/capabilities` | 声明表 + 当前默认值（参数、翻译器/擦字器可用性、上传上限） |
+| 入口                | 路径                                                            | 说明                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **ComicRead**     | `POST /translate/with-form/image/stream`                      | 帧流：1 字节状态 + 4 字节大端长度 + 载荷；状态 0 结果图 / 1 进度 / 2 错误 / 3 排队 / 4 等待实例                                                                       |
+|                   | `POST /translate/with-form/image`                             | 同上，一次性返回 PNG                                                                                                                           |
+| **OpenAI Images** | `POST /v1/images/edits`                                       | multipart `image` 或 `image[]`（也支持 JSON + data URL）；prompt 里 "translate to English" 可改目标语言；返回 `{"created":..,"data":[{"b64_json":..}]}` |
+|                   | `POST /v1/images/generations`                                 | 不支持文生图：固定 400 `unsupported_capability`                                                                                                 |
+|                   | `GET /v1/models`                                              | `gpt-image-1`、`image-translate`、`image-translate-bubble`                                                                               |
+| **网页 UI**         | `GET /`、`/ui`、`POST /web/translate/stream`、`GET /web/results` | 单页 HTML（无 Node、无构建）；翻译后保存原图+译图到 `web_results/`（滚动 30 套），列表支持 `limit` / `offset`                                                        |
+| **CLI**           | `imagesmith translate`                                        | 批量与自动化                                                                                                                                 |
+| **能力**            | `GET /v1/capabilities`                                        | 声明表 + 当前默认值（参数、翻译器/擦字器可用性、上传上限）                                                                                                        |
 
 **宽容解析**：请求里的 `config` 可以是完整 manga-image-translator 配置 JSON——不认识的键忽略、不认识的枚举保留服务端默认，**永不 4xx/5xx**（流式接口永远 200 + 状态 2 错误帧）。阶段名与原项目逐字一致。
 
@@ -79,19 +79,19 @@
 
 **关键默认值**：
 
-| 字段 | 默认 | 理由 |
-|---|---|---|
-| `detection_limit` | 2048 | 1024 时斜排小字被切成竖条 |
-| `box_threshold` | 0.45 | PP-OCRv6_manga 专用 det 更敏感 |
-| `unclip_ratio` | 2.3 | 与原项目一致，框外扩够包住描边 |
-| `mask_dilation` | 7 | 实际膨胀按 `min(7, 0.18×min(w,h))` 封顶 |
-| `inpaint_max_edge` | 512 | ROI 最长边上限，内存/速度折中 |
-| `erase_feather` | 0.5 | 羽化 sigma |
-| `font_size_readable` | 12 | 可读性下限，不超过本页中位字号 1.15× |
-| `threads` / `max_concurrent` | 0 / 1 | 0 = 自动；瓶颈是翻译 API 往返 |
-| `host` | `127.0.0.1` | 默认只听本机（Docker 内由 config/imagesmith.yml 设 0.0.0.0） |
-| `max_queue` | 32 | 排队上限，满了 503 |
-| `cors_origins` | `*` | 默认放行任意来源（ComicRead 开箱可用） |
+| 字段                           | 默认          | 理由                                                |
+| ---------------------------- | ----------- | ------------------------------------------------- |
+| `detection_limit`            | 2048        | 1024 时斜排小字被切成竖条                                   |
+| `box_threshold`              | 0.45        | PP-OCRv6_manga 专用 det 更敏感                         |
+| `unclip_ratio`               | 2.3         | 与原项目一致，框外扩够包住描边                                   |
+| `mask_dilation`              | 7           | 实际膨胀按 `min(7, 0.18×min(w,h))` 封顶                  |
+| `inpaint_max_edge`           | 512         | ROI 最长边上限，内存/速度折中                                 |
+| `erase_feather`              | 0.5         | 羽化 sigma                                          |
+| `font_size_readable`         | 12          | 可读性下限，不超过本页中位字号 1.15×                             |
+| `threads` / `max_concurrent` | 0 / 1       | 0 = 自动；瓶颈是翻译 API 往返                               |
+| `host`                       | `127.0.0.1` | 默认只听本机（Docker 内由 config/imagesmith.yml 设 0.0.0.0） |
+| `max_queue`                  | 32          | 排队上限，满了 503                                       |
+| `cors_origins`               | `*`         | 默认放行任意来源（ComicRead 开箱可用）                          |
 
 ---
 
@@ -99,15 +99,15 @@
 
 6 项模型放在 `assets/` 下（约 390MB），镜像自带；挂载 `/app/assets` 可覆盖：
 
-| 模型 | 路径 | 用途 |
-|---|---|---|
-| PP-OCRv6_manga det/rec + 字典 | `.ocr_models_manga/` | 默认 OCR |
-| 韩文 rec（可选加载） | `.ocr_models_manga/ko_rec.onnx` | 韩文 OCR（文件放齐即启用） |
-| 气泡检测 RT-DETR-v2 int8 | `.bubble_models/detector.onnx` | 气泡框 |
-| LaMa（lama_manga） | `.inpaint_models/lama_manga.onnx` | 默认擦字 |
-| comic-text-detector | `.ctd/ctd.onnx` | CTD 后端 |
-| Koharu（YOLO26s-seg） | `.koharu/koharu.onnx` | 气泡分割（③ 信号） |
-| 字体 | `fonts/` | 排版（Noto Sans/Serif CJK） |
+| 模型                          | 路径                                | 用途                      |
+| --------------------------- | --------------------------------- | ----------------------- |
+| PP-OCRv6_manga det/rec + 字典 | `.ocr_models_manga/`              | 默认 OCR                  |
+| 韩文 rec（可选加载）                | `.ocr_models_manga/ko_rec.onnx`   | 韩文 OCR（文件放齐即启用）         |
+| 气泡检测 RT-DETR-v2 int8        | `.bubble_models/detector.onnx`    | 气泡框                     |
+| LaMa（lama_manga）            | `.inpaint_models/lama_manga.onnx` | 默认擦字                    |
+| comic-text-detector         | `.ctd/ctd.onnx`                   | CTD 后端                  |
+| Koharu（YOLO26s-seg）         | `.koharu/koharu.onnx`             | 气泡分割（③ 信号）              |
+| 字体                          | `fonts/`                          | 排版（Noto Sans/Serif CJK） |
 
 缺模型时降级（如 Koharu 缺失 → 信号降级 det_cls/textured 兜底），不让整页失败。
 
@@ -115,15 +115,15 @@
 
 ## 7. 管线（七阶段）
 
-| 阶段 | 实现 |
-|---|---|
-| detection | PP-OCRv6_manga det（ONNX），`detection_limit` 映射到长边限制 |
-| ocr | PP-OCRv6_manga rec；竖排按胜出候选的旋转；可选韩文 rec 按框路由 |
-| textline_merge | 移植 manga-image-translator（208 行）+ 自写分组 |
-| translating | 按气泡组批量；翻译器见 §8 |
-| mask-generation | 膨胀 + 文本区域 + `mask_dilation_offset` |
-| inpainting | 见 §9 |
-| rendering | 见 §10 |
+| 阶段              | 实现                                                 |
+| --------------- | -------------------------------------------------- |
+| detection       | PP-OCRv6_manga det（ONNX），`detection_limit` 映射到长边限制 |
+| ocr             | PP-OCRv6_manga rec；竖排按胜出候选的旋转；可选韩文 rec 按框路由        |
+| textline_merge  | 移植 manga-image-translator（208 行）+ 自写分组             |
+| translating     | 按气泡组批量；翻译器见 §8                                     |
+| mask-generation | 膨胀 + 文本区域 + `mask_dilation_offset`                 |
+| inpainting      | 见 §9                                               |
+| rendering       | 见 §10                                              |
 
 事件流：每阶段产出 `Event(stage, progress, page_id)`，由接入层转成各协议形态。
 
@@ -135,24 +135,24 @@
 
 **登记表**（`translators/registry.py`）——同一 id 决定：网页下拉取值、兼容层认不认识、工厂造哪个实现：
 
-| 引擎 | 凭据 | 默认端点 / 模型 |
-|---|---|---|
-| `baidu` | `BAIDU_APP_ID` + `BAIDU_SECRET_KEY` | 百度 AI 翻译 |
-| `chatgpt` | `OPENAI_API_KEY` | `OPENAI_API_BASE` / `OPENAI_MODEL`（gpt-4o-mini） |
-| `deepseek` | `DEEPSEEK_API_KEY` | `DEEPSEEK_API_BASE` / `DEEPSEEK_MODEL`（deepseek-chat） |
-| `custom_openai` | `CUSTOM_OPENAI_API_BASE` + `CUSTOM_OPENAI_API_KEY`（可空） | `CUSTOM_OPENAI_MODEL` |
-| `gemini` | `GEMINI_API_KEY` + `GEMINI_MODEL`（必填） | `GEMINI_API_BASE` |
-| `zhipu` | `ZHIPU_API_KEY` + `ZHIPU_MODEL`（必填） | `ZHIPU_API_BASE` |
-| `kimi` | `KIMI_API_KEY` + `KIMI_MODEL`（必填） | `KIMI_API_BASE` |
-| `groq` / `atlascloud` | `GROQ_API_KEY` / `ATLASCLOUD_API_KEY` | `*_API_BASE` / `*_MODEL` |
-| `aliyun` | `ALIYUN_MT_ACCESS_KEY_ID` + `ALIYUN_MT_ACCESS_KEY_SECRET` | 官方 RPC `TranslateGeneral`；未开通时降级 web 通道 |
-| `deepl` | `DEEPL_AUTH_KEY` | 自动选 free/pro（`:fx` 结尾走 free） |
-| `youdao` | `YOUDAO_APP_KEY` + `YOUDAO_SECRET_KEY` | 有道 REST |
-| `caiyun` | `CAIYUN_TOKEN` | 彩云 REST |
-| `microsoft` | `AZURE_TRANSLATOR_KEY` | Azure Translator REST |
-| `papago`（默认关闭） | 不需要 key | 需 `IMAGESMITH_ENABLE_PAPAGO=1` |
-| `sakura` | `SAKURA_API_BASE` | `SAKURA_MODEL` |
-| `none` | 不需要 | 只排版、不翻译 |
+| 引擎                    | 凭据                                                        | 默认端点 / 模型                                             |
+| --------------------- | --------------------------------------------------------- | ----------------------------------------------------- |
+| `baidu`               | `BAIDU_APP_ID` + `BAIDU_SECRET_KEY`                       | 百度 AI 翻译                                              |
+| `chatgpt`             | `OPENAI_API_KEY`                                          | `OPENAI_API_BASE` / `OPENAI_MODEL`（gpt-4o-mini）       |
+| `deepseek`            | `DEEPSEEK_API_KEY`                                        | `DEEPSEEK_API_BASE` / `DEEPSEEK_MODEL`（deepseek-chat） |
+| `custom_openai`       | `CUSTOM_OPENAI_API_BASE` + `CUSTOM_OPENAI_API_KEY`（可空）    | `CUSTOM_OPENAI_MODEL`                                 |
+| `gemini`              | `GEMINI_API_KEY` + `GEMINI_MODEL`（必填）                     | `GEMINI_API_BASE`                                     |
+| `zhipu`               | `ZHIPU_API_KEY` + `ZHIPU_MODEL`（必填）                       | `ZHIPU_API_BASE`                                      |
+| `kimi`                | `KIMI_API_KEY` + `KIMI_MODEL`（必填）                         | `KIMI_API_BASE`                                       |
+| `groq` / `atlascloud` | `GROQ_API_KEY` / `ATLASCLOUD_API_KEY`                     | `*_API_BASE` / `*_MODEL`                              |
+| `aliyun`              | `ALIYUN_MT_ACCESS_KEY_ID` + `ALIYUN_MT_ACCESS_KEY_SECRET` | 官方 RPC `TranslateGeneral`；未开通时降级 web 通道               |
+| `deepl`               | `DEEPL_AUTH_KEY`                                          | 自动选 free/pro（`:fx` 结尾走 free）                          |
+| `youdao`              | `YOUDAO_APP_KEY` + `YOUDAO_SECRET_KEY`                    | 有道 REST                                               |
+| `caiyun`              | `CAIYUN_TOKEN`                                            | 彩云 REST                                               |
+| `microsoft`           | `AZURE_TRANSLATOR_KEY`                                    | Azure Translator REST                                 |
+| `papago`（默认关闭）        | 不需要 key                                                   | 需 `IMAGESMITH_ENABLE_PAPAGO=1`                        |
+| `sakura`              | `SAKURA_API_BASE`                                         | `SAKURA_MODEL`                                        |
+| `none`                | 不需要                                                       | 只排版、不翻译                                               |
 
 - **兜底链**：`translator_fallback`（逗号分隔）；主源抛异常或整批返回空才换源
 - **视觉直译**：配 `IMAGESMITH_<厂商>_VISION_MODEL` 才出现「视觉」档；`vision: true/false` 可显式覆盖
@@ -170,7 +170,6 @@
 3. 无 mask 且 textured → **lama**
 4. 有 mask、`m_std < 15`、interior_clean（均匀实底）→ **flat**（平涂）
 5. 兜底 → **lama**
-
 - 擦除模型优先 `lama_manga.onnx`；`aot.onnx` 留作空位（等替代模型）
 - `inpaint_max_edge=512` 限制 ROI 最长边，防 OOM
 - 掩码来自：Koharu mask / CTD seg / det 概率图（并集互补盲区）
@@ -208,21 +207,21 @@ imagesmith/
 
 ### 12.1 代码移植（衍生作品，GPL-3.0）
 
-| 项目 | 许可 | 借用内容 |
-|---|---|---|
-| [zyddnys/manga-image-translator](https://github.com/zyddnys/manga-image-translator) | GPL-3.0 | `config.py`、`rendering/text_render.py`、`rendering/__init__.py` 排版函数、`textline_merge/__init__.py`、`translators/*.py` 接口、`server/main.py` 帧协议规格（按协议重写） |
-| [frederik-uni/manga-image-translator-rust](https://github.com/frederik-uni/manga-image-translator-rust) | 见其仓库 | 模块划分思路参考（未复制代码） |
+| 项目                                                                                                      | 许可      | 借用内容                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [zyddnys/manga-image-translator](https://github.com/zyddnys/manga-image-translator)                     | GPL-3.0 | `config.py`、`rendering/text_render.py`、`rendering/__init__.py` 排版函数、`textline_merge/__init__.py`、`translators/*.py` 接口、`server/main.py` 帧协议规格（按协议重写） |
+| [frederik-uni/manga-image-translator-rust](https://github.com/frederik-uni/manga-image-translator-rust) | 见其仓库    | 模块划分思路参考（未复制代码）                                                                                                                                      |
 
 ### 12.2 模型（权重）
 
-| 模型 | 存放 | 来源 | 许可 |
-|---|---|---|---|
-| 气泡检测 RT-DETR-v2 int8 | `.bubble_models/detector.onnx` | [ogkalu/comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector) | Apache-2.0 |
-| PP-OCRv6_manga det/rec + 字典 | `.ocr_models_manga/` | [PaddlePaddle](https://github.com/PaddlePaddle/PaddleOCR) → ONNX（[mg-chao/paddle-ocr-rs](https://github.com/mg-chao/paddle-ocr-rs)） | Apache-2.0 |
-| 韩文 rec | `.ocr_models_manga/ko_rec.onnx` | [PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx) | Apache-2.0 |
-| LaMa（lama_manga） | `.inpaint_models/lama_manga.onnx` | [neavo/lama-large-fp32-unified-webgpu](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（WebGPU 导出；本仓库插 Cast(f64↔f32) 补丁） | MIT |
-| comic-text-detector | `.ctd/ctd.onnx` | [mayocream/comic-text-detector-onnx](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，字节一致已比对；来源 [dmMaze/comic-text-detector](https://github.com/dmMaze/comic-text-detector) 为 GPL-3.0） | Apache-2.0（声明）/ 原项目 GPL-3.0 |
-| Koharu（YOLO26s-seg） | `.koharu/koharu.onnx` | [Liiesl/bubble-segment-onnx](https://huggingface.co/Liiesl/bubble-segment-onnx) ← 来源 [mayocream/koharu-yolo26s](https://huggingface.co/mayocream/koharu-yolo26s) | **AGPL-3.0** |
+| 模型                          | 存放                                | 来源                                                                                                                                                                                                      | 许可                          |
+| --------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 气泡检测 RT-DETR-v2 int8        | `.bubble_models/detector.onnx`    | [ogkalu/comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)                                                                                                   | Apache-2.0                  |
+| PP-OCRv6_manga det/rec + 字典 | `.ocr_models_manga/`              | [PaddlePaddle](https://github.com/PaddlePaddle/PaddleOCR) → ONNX（[mg-chao/paddle-ocr-rs](https://github.com/mg-chao/paddle-ocr-rs)）                                                                     | Apache-2.0                  |
+| 韩文 rec                      | `.ocr_models_manga/ko_rec.onnx`   | [PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx)                                                                                     | Apache-2.0                  |
+| LaMa（lama_manga）            | `.inpaint_models/lama_manga.onnx` | [neavo/lama-large-fp32-unified-webgpu](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（WebGPU 导出；本仓库插 Cast(f64↔f32) 补丁）                                                                    | MIT                         |
+| comic-text-detector         | `.ctd/ctd.onnx`                   | [mayocream/comic-text-detector-onnx](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，字节一致已比对；来源 [dmMaze/comic-text-detector](https://github.com/dmMaze/comic-text-detector) 为 GPL-3.0） | Apache-2.0（声明）/ 原项目 GPL-3.0 |
+| Koharu（YOLO26s-seg）         | `.koharu/koharu.onnx`             | [Liiesl/bubble-segment-onnx](https://huggingface.co/Liiesl/bubble-segment-onnx) ← 来源 [mayocream/koharu-yolo26s](https://huggingface.co/mayocream/koharu-yolo26s)                                        | **AGPL-3.0**                |
 
 **废案（不进镜像/下载清单）**：`aot.onnx`（[ogkalu/aot-inpainting](https://huggingface.co/ogkalu/aot-inpainting)，快档擦字，实测效果不可用，留作空位）、`.ocr_models/`（通用 PP-OCRv6，代码无引用）。
 
@@ -230,17 +229,17 @@ imagesmith/
 
 ### 12.3 算法思想参考（未复制代码）
 
-| 项目 | 许可 | 参考内容 |
-|---|---|---|
-| [koharu-rs/koharu](https://github.com/koharu-rs/koharu) | Apache-2.0 | `koharu-renderer` 的竖排布局、CJK 标点避头尾、二分最大字号思路 |
-| [mg-chao/snow-apps](https://github.com/mg-chao/snow-apps) | 见其仓库 | PP-OCRv6 ONNX 资产与推理路径参考 |
+| 项目                                                        | 许可         | 参考内容                                       |
+| --------------------------------------------------------- | ---------- | ------------------------------------------ |
+| [koharu-rs/koharu](https://github.com/koharu-rs/koharu)   | Apache-2.0 | `koharu-renderer` 的竖排布局、CJK 标点避头尾、二分最大字号思路 |
+| [mg-chao/snow-apps](https://github.com/mg-chao/snow-apps) | 见其仓库       | PP-OCRv6 ONNX 资产与推理路径参考                    |
 
 ### 12.4 字体
 
-| 字体 | 许可 |
-|---|---|
+| 字体                 | 许可          |
+| ------------------ | ----------- |
 | Noto Sans CJK（简繁日） | SIL OFL 1.1 |
-| Noto Serif CJK | SIL OFL 1.1 |
+| Noto Serif CJK     | SIL OFL 1.1 |
 
 ---
 
@@ -258,14 +257,14 @@ imagesmith/
 
 **默认姿态（已实现）**：
 
-| 项 | 默认 | 行为 |
-|---|---|---|
-| `host` | `127.0.0.1` | 只监听回环（Docker 内由 config/imagesmith.yml 设 `0.0.0.0`，对外由端口映射决定） |
-| `max_queue` | 32 | 满了 503，不把任务堆进内存 |
-| `cors_origins` | `*` | 默认放行任意来源（ComicRead 开箱可用）；`allow_credentials=False` |
-| `debug_endpoints` | `false` | `/debug/*` 不注册（`save_debug: true` 才开） |
-| 上传/像素上限 | 32MB / 50MP | 超限 400（流式入口错误帧） |
-| 密钥 | 仅 `.env` / 环境变量 | 不进仓库、不进日志 |
+| 项                 | 默认              | 行为                                                 |
+| ----------------- | --------------- | -------------------------------------------------- |
+| `host`            | `127.0.0.1`     | 只监听回环（compose 是 8000:8000 所有网卡）                    |
+| `max_queue`       | 32              | 满了 503，不把任务堆进内存                                    |
+| `cors_origins`    | `*`             | 默认放行任意来源（ComicRead 开箱可用）；`allow_credentials=False` |
+| `debug_endpoints` | `false`         | `/debug/*` 不注册（`save_debug: true` 才开）              |
+| 上传/像素上限           | 32MB / 50MP     | 超限 400（流式入口错误帧）                                    |
+| 密钥                | 仅 `.env` / 环境变量 | 不进仓库、不进日志                                          |
 
 **对外暴露配方**（不要直接把 uvicorn 端口映射到公网）：反向代理 + TLS + 认证（Caddy/nginx + Basic Auth）→ 只让反代端口对外；`/debug/*` 保持关闭。
 
