@@ -64,7 +64,7 @@
 
 **已验证客户端**：
 
-- **[ComicRead](https://github.com/hymbz/ComicReadScript)**：`/translate/with-form/image/stream` 帧流，直接可用
+- **[ComicRead](https://github.com/hymbz/ComicReadScript)**：`/translate/with-form/image/stream` 帧流，直接可用；默认配置是给 MMT 调的（detection_size 1024 / box_threshold 0.8），建议改成我们的配置（detection_limit 2048 / box_threshold 0.45）
 - **[Flare](https://github.com/flaresocialapp/Flare)**：`/v1/images/edits`（OpenAI Images）；**需要反向代理（HTTPS）**——Flare 是 Android 应用，Android 默认禁止明文 HTTP（cleartext），直连 `http://` 会被系统拦
 
 ---
