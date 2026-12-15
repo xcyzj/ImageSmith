@@ -1,12 +1,12 @@
-numpy>=1.24
-opencv-python-headless>=4.8
-onnxruntime>=1.16
-pillow>=10.0
-fastapi>=0.110
-uvicorn>=0.27
-click>=8
-python-multipart>=0.0.9
-# CTD 推理后端（可选但默认装）：NAS i3 上 17.9s → 0.88s，本机 1.6×。
-# 版本锁死，大版本会改 API；缺这个包时 backend.py 自动回退 ONNX Runtime，
-# 功能不受影响（只是 i3 上 CTD 会回到十几秒）。
+# 版本锁定（与当前 .venv / NAS 容器一致，2026-12-16 实测）
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+onnxruntime==1.31.1
+pillow==10.4.0
+fastapi==0.115.0
+uvicorn==0.30.6
+click==8.5.1
+python-multipart==0.0.9
+# CTD 推理后端（默认装）：NAS i3 上 17.9s → 0.88s。
+# 版本锁死，大版本会改 API；缺这个包时 backend.py 自动回退 ONNX Runtime。
 openvino==2026.5.1
