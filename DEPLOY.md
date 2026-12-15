@@ -1,1 +1,54 @@
-运行时版本固定：`requirements.txt` 里是 `onnxruntime==1.31.1` + `numpy==1.26.4`，不要往下降。2026-11-22 实测同一份 `ctd.onnx` 的 1024×1024 单次推理：ORT 1.31.1 约 18.1s，1.19.2 / 1.20.1 / 1.22.0 都在 55s 左右；降到 1.19.2 会让 NAS 整页 `textline_merge` 从约 20s 变成约 58s。CTD 另有 OpenCV DNN 后端（`IMAGESMITH_CTD_BACKEND=auto` 默认先 OpenCV、失败回退 ORT）：同页 23 的 ctd 从 18.2s 降到 9.0s，35 从 18.0s 降到 8.6s；仍比 MMT 的 6.5s 慢一点（剩余差异主要是 OpenCV 构建/线程，且 MMT 不跑 Koharu），但已明显低于 ORT。CTD 预处理仍是历史版本（BGR、INTER_AREA、居中 114 边）；2026-11-22 曾试过 MMT 的 RGB/INTER_LINEAR/右下补零，同图 mask 与 MMT 的 IoU 从 0.78–0.81 提到 1.0，但速度不变，且没有做整页视觉 A/B，已回滚，等需要时再单独验。`signals=true` 整页仍是 18.9s（23）/ 19.4s（35），所以 2026-11-22 起 compose 默认 `IMAGESMITH_SIGNALS=true`（按用户要求优先质量）；要 5–8s 的快速档设 `false`，要回滚 CTD 后端设 `IMAGESMITH_CTD_BACKEND=ort`。升级 ONNX Runtime 或换后端前先用一页看 `/debug/meta` 的 `page_meta.textline_detail.ctd`。
+# 部署
+
+## Docker（推荐）
+
+镜像自带 6 项模型（约 390MB），拉下来就能跑。
+
+### 方式 A：docker run
+
+```bash
+docker run -d --name imagesmith \
+  -p 8000:8000 \
+  -e BAIDU_APP_ID=xxx -e BAIDU_SECRET_KEY=yyy \
+  -v "$PWD/config:/config:ro" \
+  xcyzj/imagesmith:latest
+```
+
+### 方式 B：docker compose
+
+```bash
+mkdir -p config
+cp imagesmith.example.yml config/imagesmith.yml
+cp .env.example .env      # 填密钥
+docker compose up -d
+```
+
+打开 `http://127.0.0.1:8000/`。
+
+## 模型
+
+镜像已含 6 项模型（OCR / 擦字 / 气泡 / CTD / Koharu / 字体），开箱即用。
+
+要覆盖（换模型 / 自己下载）：取消 `docker-compose.yml` 里 `./models:/app/assets:ro` 的注释，模型放到 `models/`：
+
+```bash
+python scripts/download_models.py --dest models
+```
+
+## 配置
+
+- 配置文件：`config/imagesmith.yml`（完整字段见 `imagesmith.example.yml`）
+- 环境变量：`IMAGESMITH_<字段名大写>`（如 `IMAGESMITH_TARGET_LANG=en`）
+- 密钥：`.env`（见 `.env.example`）
+- 优先级：内置默认 < 配置文件 < 环境变量 < 请求参数
+
+## 端口与反向代理
+
+- 容器内监听 `0.0.0.0:8000`；`ports` 决定对外暴露（默认 `8000:8000`）
+- 项目**无鉴权、无 TLS**，只建议内网使用；公网暴露请自行加反向代理（HTTPS）与鉴权
+
+## 常见问题
+
+- **模型缺失**：确认镜像完整（或 `models/` 挂载非空）
+- **翻译报错**：检查 `.env` 里对应翻译器的密钥
+- **内存**：单页峰值约 270MB（`inpaint_max_edge=512`）；并发调高前先看内存
