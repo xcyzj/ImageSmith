@@ -1105,17 +1105,22 @@ B 档的验证边界：只验证到协议层（请求体、端点、别名、可
 
 ### 16.2 模型（权重，非代码）
 
-| 模型 | 来源 | 许可 | 用途 |
-|---|---|---|---|
-| 气泡检测 RT-DETR-v2 int8（11.1MB） | [ogkalu/comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector) → [Sundowner123 的 ONNX 镜像](https://huggingface.co/Sundowner123/comic-text-and-bubble-detector)（字节一致） | Apache-2.0（含 LICENSE/NOTICE） | 气泡框检测，替代"白色连通域"启发式 |
-| PP-OCRv6_manga small det/rec + 字典 | [PaddlePaddle](https://github.com/PaddlePaddle/PaddleOCR) → ONNX 导出（[mg-chao/paddle-ocr-rs](https://github.com/mg-chao/paddle-ocr-rs)） | Apache-2.0 | 默认 OCR（2026-11-12 起） |
-| 韩文 rec（korean_PP-OCRv5_mobile_rec + ko_dict.txt，13.4MB） | [PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx) | Apache-2.0 | 可选韩文 OCR（2026-11-12 起，随 `.ocr_models_manga` 放置） |
-| LaMa | Samsung AI（[advimman/lama](https://github.com/advimman/lama)）→ ONNX int8 转换（[Liiesl/lama-manga-onnx-quant](https://github.com/Liiesl/lama-manga-onnx-quant)、[g-ronimo/lama](https://github.com/g-ronimo/lama)） | MIT / Apache-2.0 | 默认擦字 |
-| AOT | [ogkalu/aot-inpainting](https://huggingface.co/ogkalu/aot-inpainting)（源头 ckpt 经 MMT 仓库分发） | MIT（标注）/ 链不干净 | **可选**快档擦字 |
-| manga-ocr | [kha-white/manga-ocr](https://github.com/kha-white/manga-ocr) | MIT | 可选 OCR（`mocr`） |
-| comic-text-detector | [dmMaze](https://github.com/dmMaze/comic-text-detector) | GPL-3.0 | 可选检测 |
-| CRAFT | [clovaai/CRAFT-pytorch](https://github.com/clovaai/CRAFT-pytorch) | MIT | 可选检测 |
-| Real-ESRGAN | [xinntao/Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) | BSD-3 | 可选超分 |
+实际使用 6 项（`assets/` 下，约 390MB）。「废案」= 代码留了 fallback，不在默认链路、不进镜像。
+
+| 模型 | 存放 | 来源 | 许可 | 用途 |
+|---|---|---|---|---|
+| 气泡检测 RT-DETR-v2 int8（11MB） | `assets/.bubble_models/detector.onnx` | [ogkalu/comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)（`detector-v4-s_int8.onnx` 重命名） | Apache-2.0（含 LICENSE/NOTICE） | 气泡框检测 |
+| PP-OCRv6_manga det/rec + 字典 | `assets/.ocr_models_manga/` | [PaddlePaddle](https://github.com/PaddlePaddle/PaddleOCR) → ONNX 导出（[mg-chao/paddle-ocr-rs](https://github.com/mg-chao/paddle-ocr-rs)） | Apache-2.0 | 默认 OCR |
+| 韩文 rec（13MB） | `assets/.ocr_models_manga/ko_rec.onnx` | [PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx) | Apache-2.0 | 韩文 OCR |
+| LaMa（lama_manga，195MB） | `assets/.inpaint_models/lama_manga.onnx` | [neavo/lama-large-fp32-unified-webgpu](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（WebGPU 导出；**本仓库插 Cast(f64↔f32) 补丁，修复 CPU 不支持的 float64 Cos/Sin 节点**，见 `NOTICE.txt`） | MIT | 默认擦字 |
+| comic-text-detector（91MB） | `assets/.ctd/ctd.onnx` | [dmMaze/comic-text-detector](https://github.com/dmMaze/comic-text-detector) 权重 → **本仓库导出 ONNX**（上游无官方 ONNX；[mayocream/comic-text-detector-onnx](https://huggingface.co/mayocream/comic-text-detector-onnx) 为第三方镜像） | GPL-3.0 | 快档检测（CTD 后端） |
+| Koharu（YOLO26s-seg，41MB） | `assets/.koharu/koharu.onnx` | [Liiesl/bubble-segment-onnx](https://huggingface.co/Liiesl/bubble-segment-onnx)（1024 重导出）← 上游 [mayocream/koharu-yolo26s](https://huggingface.co/mayocream/koharu-yolo26s)（Ultralytics YOLO26s-seg，检测+分割：frame/dialogue_text/balloon/onomatopoeia） | **AGPL-3.0** | 气泡分割（③ 信号） |
+
+**废案（不进镜像/下载清单）**：`aot.onnx`（[ogkalu/aot-inpainting](https://huggingface.co/ogkalu/aot-inpainting)，快档擦字，实测效果不可用）、`.ocr_models/`（通用 PP-OCRv6，非漫画，代码无引用）。
+
+**历史选项（已移除）**：manga-ocr、CRAFT、Real-ESRGAN 等检测器/超分，均未进入默认链路。
+
+> 许可说明：项目整体 GPL-3.0；`koharu.onnx` 为 AGPL-3.0。用户口径「只开源不商用」→ AGPL-3.0 不构成约束（见 HY 记录）。
 
 ### 16.3 算法思想参考（未复制代码）
 
