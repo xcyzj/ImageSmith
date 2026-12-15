@@ -4,7 +4,7 @@
 > 本仓库的代码由 AI 代理（DeepSeek Harness）在人类指导下重写生成。
 > 原始项目为 [zyddnys/manga-image-translator](https://github.com/zyddnys/manga-image-translator)（GPL-3.0）——
 > 一个由人类开发者长期维护的漫画翻译工具。本项目**基于它的架构与部分源码移植**，
-> 与其作者无隶属关系，也不代表其背书。完整来源清单见 [DESIGN.md](DESIGN.md#16-借物表)。
+> 与其作者无隶属关系，也不代表其背书。完整来源清单见 [DESIGN.md](DESIGN.md#12-借物表)。
 
 一个可嵌入任何工作流的**图像文字翻译管线**。
 
@@ -226,7 +226,7 @@ python -m venv .venv
 - **模型权重**：[PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）、[韩文 PP-OCRv5 rec](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx)（Apache-2.0）、[气泡检测 RT-DETR](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)（Apache-2.0）、[LaMa](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（MIT，CPU 兼容补丁）、[comic-text-detector](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，原项目 GPL-3.0）、[Koharu YOLO26s-seg](https://huggingface.co/Liiesl/bubble-segment-onnx)（AGPL-3.0）
 - **算法参考**：[koharu-rs/koharu](https://github.com/koharu-rs/koharu)（Apache-2.0）——竖排布局与避头尾思路（未复制代码）
 
-逐条许可与借用范围见 [DESIGN.md §16 借物表](DESIGN.md#16-借物表)。
+逐条许可与借用范围见 [DESIGN.md §12 借物表](DESIGN.md#12-借物表)。
 
 ## 许可
 
