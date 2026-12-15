@@ -1,4 +1,4 @@
-# 镜像里只需要：requirements.txt + imagesmith/ + imagesmith.example.yml + 三份根文档。
+# 镜像里只需要：requirements.txt + imagesmith/ + scripts/。
 # 其余一律排除，避免把几个 GB 的验证产物塞进构建上下文（否则 docker build 先要打包 5GB）。
 
 # —— 运行时挂载，不烤进镜像 ——
