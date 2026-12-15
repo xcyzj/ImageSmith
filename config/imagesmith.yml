@@ -8,7 +8,6 @@ translator: baidu
 detection_limit: 2048
 box_threshold: 0.45   # PP-OCRv6_manga det 配套值（A 模型才用 0.6）
 unclip_ratio: 2.3
-mask_dilation: 20
 
 bubble_detector: auto
 bubble_threshold: 0.3
@@ -21,7 +20,6 @@ direction: auto
 alignment: auto
 font_size_readable: 12
 
-threads: 4
 max_concurrent: 1
 host: 0.0.0.0
 port: 8000
