@@ -54,7 +54,7 @@
 | **OpenAI Images** | `POST /v1/images/edits` | multipart `image` 或 `image[]`（也支持 JSON + data URL）；prompt 里 "translate to English" 可改目标语言；返回 `{"created":..,"data":[{"b64_json":..}]}` |
 | | `POST /v1/images/generations` | 不支持文生图：固定 400 `unsupported_capability` |
 | | `GET /v1/models` | `gpt-image-1`、`image-translate`、`image-translate-bubble` |
-| **网页 UI** | `GET /`、`/ui` | 单页 HTML（无 Node、无构建）；`Accept: application/json` 时返回服务信息 |
+| **网页 UI** | `GET /`、`/ui`、`POST /web/translate/stream`、`GET /web/results` | 单页 HTML（无 Node、无构建）；翻译后保存原图+译图到 `web_results/`（滚动 30 套），列表支持 `limit` / `offset` |
 | **CLI** | `imagesmith translate` | 批量与自动化 |
 | **能力** | `GET /v1/capabilities` | 声明表 + 当前默认值（参数、翻译器/擦字器可用性、上传上限） |
 
