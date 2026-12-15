@@ -1,72 +1,24 @@
 # ImageSmith —— 图像文字翻译服务
 #
-#   docker compose up -d --build
+#   docker compose up -d
 #
-# 所有开关都能在这里改（优先级：请求参数 > 环境变量 > config/imagesmith.yml > 内置默认）：
-#   环境变量名 = IMAGESMITH_<字段名大写>，字段清单见 imagesmith.example.yml
+# 优先级：请求参数 > 环境变量 > config/imagesmith.yml > 内置默认
+# 完整字段见 imagesmith.example.yml
 services:
   imagesmith:
-    build:
-      context: .
-      args:
-        # 都能从 .env 读；BASE_IMAGE 默认已指向国内镜像站（拉不到再改成 python:3.12-slim 或别的域名）
-        BASE_IMAGE: ${BASE_IMAGE:-docker.1ms.run/library/python:3.12-slim}
-        APT_MIRROR: ${APT_MIRROR:-}
-        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
-    image: imagesmith:latest
+    # 自建镜像：docker compose build
+    image: xcyzj/imagesmith:latest
     container_name: imagesmith
     restart: unless-stopped
     ports:
-      # 自用部署绑全部网卡（ComicRead 等局域网设备要能连）；只在公网暴露时建议改回 "127.0.0.1:8000:8000"
       - "8000:8000"
-    env_file:
-      - .env
-    environment:
-      # 容器内必须听 0.0.0.0 才能被端口映射转发；对外只由上面的 127.0.0.1 绑定决定
-      IMAGESMITH_HOST: "0.0.0.0"
-      # 跨源白名单：默认空。ComicRead 若从漫画站页面直连，填站点 origin（逗号分隔）
-      IMAGESMITH_CORS_ORIGINS: "${IMAGESMITH_CORS_ORIGINS:-*}"
-      # --- 翻译服务 ---
-      IMAGESMITH_TRANSLATOR: ${IMAGESMITH_TRANSLATOR:-baidu}
-      IMAGESMITH_TARGET_LANG: ${IMAGESMITH_TARGET_LANG:-zh}
-      # 百度 / LLM 的密钥只从 .env 注入：上面的 env_file 已把 .env 整份传进容器，
-      # 这里不再逐条转发（也别在这里写默认值——曾经把真实 key 写在这里，等于进了仓库）
-      # --- 检测（这些只是默认值；客户端请求里带了就按客户端的来）---
-      IMAGESMITH_DETECTION_LIMIT: ${IMAGESMITH_DETECTION_LIMIT:-2048}
-      IMAGESMITH_BOX_THRESHOLD: ${IMAGESMITH_BOX_THRESHOLD:-0.45}
-      IMAGESMITH_UNCLIP_RATIO: ${IMAGESMITH_UNCLIP_RATIO:-2.3}
-      IMAGESMITH_MASK_DILATION: ${IMAGESMITH_MASK_DILATION:-20}
-      # --- 性能 ---
-      IMAGESMITH_MAX_CONCURRENT: 1
-      # 排队上限：满了直接 503，防止连发大量图片把内存吃光
-      IMAGESMITH_MAX_QUEUE: 32
-      IMAGESMITH_THREADS: 4
-      # 内存：短时高占用可以接受，只要跑完能落回去。
-      # ort_arena=true：缓存中间张量换速度（服务端每页跑完会 malloc_trim 还堆）
-      IMAGESMITH_ORT_ARENA: "true"
-      # 擦字 ROI 最长边上限：AOT 峰值内存随 ROI 面积超线性增长，512 是内存/速度/质量的折中
-      IMAGESMITH_INPAINT_MAX_EDGE: 512
-      # 让 glibc 更积极地把空闲堆还给系统（配合 core/mem.py 的 malloc_trim）
-      MALLOC_ARENA_MAX: "2"
-      MALLOC_TRIM_THRESHOLD_: "131072"
-      # --- 质量开关 ---
-      IMAGESMITH_BUBBLE_DETECTOR: auto
-      IMAGESMITH_INPAINTER: auto
-      IMAGESMITH_TRANSLATE_ONOMATOPOEIA: ${IMAGESMITH_TRANSLATE_ONOMATOPOEIA:-true}
-      IMAGESMITH_STITCH_BUBBLES: "true"
-      IMAGESMITH_FONT_SIZE_READABLE: 12
-      # --- 调试抓包（联调用）---
-      # save_debug=true 会落盘原图/译图，并顺带注册 /debug/*（否则抓到的包没处看）
-      IMAGESMITH_SAVE_DEBUG: ${IMAGESMITH_SAVE_DEBUG:-false}
-      IMAGESMITH_DEBUG_DIR: debug
+    env_file: .env
     volumes:
       - ./config:/config:ro
-      # 模型已随镜像（约 390MB，见 Dockerfile）。要覆盖（例如换别的模型）就取消注释：
-      # - ./models:/app/assets:ro
-      # 调试抓包落盘：原图 / 译图 / 识别结果
       - ./debug:/app/debug
-      # 代码目录直接挂进来：改代码后只需 restart，不用重新 build（省掉构建等待）
-      - ./imagesmith:/app/imagesmith:ro
+    environment:
+      IMAGESMITH_TRANSLATOR: ${IMAGESMITH_TRANSLATOR:-baidu}
+      IMAGESMITH_TARGET_LANG: ${IMAGESMITH_TARGET_LANG:-zh}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
       interval: 30s
