@@ -193,6 +193,7 @@ h2 .n{font-weight:400;color:#94a3b8}
       <div class="btns">
         <button class="btn blue sm" id="galleryBtn" type="button" disabled></button>
         <button class="btn green sm" id="syncBtn" type="button"></button>
+        <button class="btn sm" id="moreBtn" type="button">更多</button>
         <button class="btn blue sm" id="refreshBtn" type="button"></button>
       </div>
     </div>
@@ -781,7 +782,7 @@ h2 .n{font-weight:400;color:#94a3b8}
 
     var res;
     try {
-      res = await fetch('/translate/with-form/image/stream', { method: 'POST', body: fd, signal: ctl.signal });
+      res = await fetch('/web/translate/stream', { method: 'POST', body: fd, signal: ctl.signal });
     } catch (e) {
       if (ctl.signal.aborted) throw e;
       throw new Error(t('noConn') + ': ' + (e && e.message ? e.message : e));
@@ -810,8 +811,8 @@ h2 .n{font-weight:400;color:#94a3b8}
           item.status = 'done';
           item.progress = 1;
           item.resultUrl = URL.createObjectURL(blob);
-          addResult(item);
           renderQueue();
+          syncWebResults(1);
           return;
         } else if (status === 2) {
           throw new Error(new TextDecoder().decode(payload) || t('failed'));
@@ -1059,33 +1060,34 @@ h2 .n{font-weight:400;color:#94a3b8}
     renderQueue();
   };
   $('refreshBtn').onclick = function () { checkHealth(); };
+  async function syncWebResults(limit, offset) {
+    try {
+      var r = await fetch('/web/results?limit=' + limit + '&offset=' + (offset || 0));
+      if (!r.ok) return;
+      var data = await r.json();
+      var known = new Set(results.map(function (x) { return x.name; }));
+      data.items.forEach(function (it) {
+        var nm = it.name + '_out.png';
+        if (known.has(nm)) return;
+        results.unshift({ name: nm, beforeUrl: it.beforeUrl, afterUrl: it.afterUrl, elapsed: '' });
+      });
+      renderResults();
+    } catch (e) { /* 忽略：历史拉取失败不影响当前结果 */ }
+  }
   $('syncBtn').onclick = async function () {
     var btn = this;
     btn.disabled = true;
     try {
-      var r = await fetch('/debug/list?limit=50');
-      if (!r.ok) {
-        $('foot').textContent = t('syncOff');
-        return;
-      }
-      var data = await r.json();
-      if (!data.enabled) {
-        $('foot').textContent = t('syncNeed');
-        return;
-      }
-      var known = new Set(results.map(function (x) { return x.name; }));
-      data.items.forEach(function (it) {
-        if (known.has(it.name + '.png')) return;
-        results.push({
-          name: it.name + '.png',
-          beforeUrl: '/debug/in/' + encodeURIComponent(it.name),
-          afterUrl: '/debug/out/' + encodeURIComponent(it.name),
-          elapsed: it.elapsed ? Number(it.elapsed).toFixed(1) + 's' : ''
-        });
-      });
-      renderResults();
-    } catch (e) {
-      $('foot').textContent = t('syncFail') + (e && e.message ? e.message : e);
+      await syncWebResults(10);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  $('moreBtn').onclick = async function () {
+    var btn = this;
+    btn.disabled = true;
+    try {
+      await syncWebResults(10, results.length);
     } finally {
       btn.disabled = false;
     }

@@ -19,7 +19,7 @@ def test_root_html_for_browser(client):
     body = r.text
     assert "ImageSmith" in body
     # 页面必须直连我们自己的流式端点，否则批量翻译无从谈起
-    assert "/translate/with-form/image/stream" in body
+    assert "/web/translate/stream" in body
 
 
 def test_root_default_is_html_with_mmt_valid_translators(client):

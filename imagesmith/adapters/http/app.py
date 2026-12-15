@@ -132,10 +132,12 @@ def _error_body(message: str, status: int, code: str | None = None) -> JSONRespo
 class _Job:
     def __init__(self, image: np.ndarray, cfg: Config, raw: bytes | None = None,
                  request_cfg: str | None = None,
-                 ignored: list[dict[str, str]] | None = None):
+                 ignored: list[dict[str, str]] | None = None,
+                 web: bool = False):
         self.image = image
         self.cfg = cfg
         self.raw = raw                    # 客户端送来的原始字节（用于前后对比）
+        self.web = web                    # 网页入口：翻译后保存原图+译图到 web_results/
         self.request_cfg = request_cfg    # 客户端送来的 config JSON 原文
         self.ignored = ignored or []      # 发了但没生效的键 + 原因（compat 已算好）
         self.q: queue.Queue = queue.Queue()
@@ -300,6 +302,8 @@ def _execute(job: _Job, gate: _Gate) -> None:
             job.page = page
             if job.cfg.save_debug:
                 _dump(job, page)
+            if getattr(job, "web", False):
+                _save_web(job, page)
             job.q.put(("result", page.image))
         except Aborted:
             # 客户端已断开：不产生结果，闸门马上释放给下一页
@@ -559,12 +563,63 @@ def _register_debug(app: FastAPI, base: Config) -> None:
         return json.loads(p.read_text(encoding="utf-8"))
 
 
+WEB_RESULTS_KEEP = 30
+
+
+def _web_root() -> Path:
+    return Path("web_results")
+
+
+def _web_sets() -> list[str]:
+    """web_results 里的套名（{时间戳}-{ms}），新 → 旧。"""
+    d = _web_root()
+    if not d.is_dir():
+        return []
+    return sorted({p.name.rsplit("_", 1)[0] for p in d.glob("*_out.png")}, reverse=True)
+
+
+def _save_web(job: _Job, page: Page) -> None:
+    """网页翻译结果：原图 + 译图，滚动保留最新 30 套。"""
+    d = _web_root()
+    d.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    name = f"{stamp}-{int(job.t0 * 1000) % 1000:03d}"
+    ok, buf = cv2.imencode(".png", job.image)
+    if ok:
+        (d / f"{name}_in.png").write_bytes(buf.tobytes())
+    ok, buf = cv2.imencode(".png", page.image)
+    if ok:
+        (d / f"{name}_out.png").write_bytes(buf.tobytes())
+    sets = _web_sets()
+    for old in sets[WEB_RESULTS_KEEP:]:
+        for suf in ("_in.png", "_out.png"):
+            (d / f"{old}{suf}").unlink(missing_ok=True)
+
+
 def _register_translate(app: FastAPI, base: Config, gate: _Gate) -> None:
     """图片翻译入口：帧流（ComicRead 用）与一次性返回整图。"""
+    @app.get("/web/results")
+    def web_results(limit: int = 10, offset: int = 0):
+        sets = _web_sets()
+        limit = max(1, min(50, limit))
+        offset = max(0, offset)
+        items = [{"name": n,
+                  "beforeUrl": f"/web/results/{n}_in.png",
+                  "afterUrl": f"/web/results/{n}_out.png"} for n in sets[offset:offset + limit]]
+        return {"items": items, "total": len(sets)}
+
+    @app.get("/web/results/{name}")
+    def web_result_file(name: str):
+        if "/" in name or "\\" in name or ".." in name:
+            return JSONResponse({"error": "not found"}, status_code=404)
+        p = _web_root() / name
+        if not p.is_file():
+            return JSONResponse({"error": "not found"}, status_code=404)
+        return FileResponse(p, media_type="image/png")
+
         # ------------------------------------------------------------------
     # 1) ComicRead / MMT 帧流
-    @app.post("/translate/with-form/image/stream")
-    async def translate_stream(image: UploadFile = File(...), config: str = Form("{}")):
+    async def _translate_stream_impl(image: UploadFile, config: str, web: bool):
         try:
             requested_translator(config)
         except UnknownTranslator as exc:
@@ -594,7 +649,7 @@ def _register_translate(app: FastAPI, base: Config, gate: _Gate) -> None:
                 media_type="application/octet-stream",
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
-        job = _Job(img, cfg, raw=raw, request_cfg=config, ignored=ignored)
+        job = _Job(img, cfg, raw=raw, request_cfg=config, ignored=ignored, web=web)
         if not gate.enqueue(job):
             return _busy()
         threading.Thread(target=_execute, args=(job, gate), daemon=True).start()
@@ -603,6 +658,16 @@ def _register_translate(app: FastAPI, base: Config, gate: _Gate) -> None:
             media_type="application/octet-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    # ComicRead / MMT 帧流
+    @app.post("/translate/with-form/image/stream")
+    async def translate_stream(image: UploadFile = File(...), config: str = Form("{}")):
+        return await _translate_stream_impl(image, config, web=False)
+
+    # 网页 UI 专用：同帧流协议，翻译成功后保存原图+译图（网页历史）
+    @app.post("/web/translate/stream")
+    async def web_translate_stream(image: UploadFile = File(...), config: str = Form("{}")):
+        return await _translate_stream_impl(image, config, web=True)
 
     # 同一份能力的"一次性返回整张图"版本（MMT 也有这个入口）
     @app.post("/translate/with-form/image")
