@@ -47,3 +47,44 @@
 | 34 | 0.91 | 0.34 | 2.96 | 2.66 | 2.31 | 0.19 | 7.62 |
 | 35 | 0.73 | 0.84 | 2.97 | 4.18 | 3.31 | 0.11 | 8.83 |
 | 36 | 0.89 | 0.29 | 2.90 | 2.61 | 1.95 | 0.18 | 6.87 |
+
+## 示例图（36 套）
+
+| 页 | 原图 | 译图 |
+|---|---|---|
+| 01 | [before](benchmarks/01-before.jpg) | [after](benchmarks/01-after.jpg) |
+| 02 | [before](benchmarks/02-before.jpg) | [after](benchmarks/02-after.jpg) |
+| 03 | [before](benchmarks/03-before.jpg) | [after](benchmarks/03-after.jpg) |
+| 04 | [before](benchmarks/04-before.jpg) | [after](benchmarks/04-after.jpg) |
+| 05 | [before](benchmarks/05-before.jpg) | [after](benchmarks/05-after.jpg) |
+| 06 | [before](benchmarks/06-before.jpg) | [after](benchmarks/06-after.jpg) |
+| 07 | [before](benchmarks/07-before.jpg) | [after](benchmarks/07-after.jpg) |
+| 08 | [before](benchmarks/08-before.jpg) | [after](benchmarks/08-after.jpg) |
+| 09 | [before](benchmarks/09-before.jpg) | [after](benchmarks/09-after.jpg) |
+| 10 | [before](benchmarks/10-before.jpg) | [after](benchmarks/10-after.jpg) |
+| 11 | [before](benchmarks/11-before.jpg) | [after](benchmarks/11-after.jpg) |
+| 12 | [before](benchmarks/12-before.jpg) | [after](benchmarks/12-after.jpg) |
+| 13 | [before](benchmarks/13-before.jpg) | [after](benchmarks/13-after.jpg) |
+| 14 | [before](benchmarks/14-before.jpg) | [after](benchmarks/14-after.jpg) |
+| 15 | [before](benchmarks/15-before.jpg) | [after](benchmarks/15-after.jpg) |
+| 16 | [before](benchmarks/16-before.jpg) | [after](benchmarks/16-after.jpg) |
+| 17 | [before](benchmarks/17-before.jpg) | [after](benchmarks/17-after.jpg) |
+| 18 | [before](benchmarks/18-before.jpg) | [after](benchmarks/18-after.jpg) |
+| 19 | [before](benchmarks/19-before.jpg) | [after](benchmarks/19-after.jpg) |
+| 20 | [before](benchmarks/20-before.jpg) | [after](benchmarks/20-after.jpg) |
+| 21 | [before](benchmarks/21-before.jpg) | [after](benchmarks/21-after.jpg) |
+| 22 | [before](benchmarks/22-before.jpg) | [after](benchmarks/22-after.jpg) |
+| 23 | [before](benchmarks/23-before.jpg) | [after](benchmarks/23-after.jpg) |
+| 24 | [before](benchmarks/24-before.jpg) | [after](benchmarks/24-after.jpg) |
+| 25 | [before](benchmarks/25-before.jpg) | [after](benchmarks/25-after.jpg) |
+| 26 | [before](benchmarks/26-before.jpg) | [after](benchmarks/26-after.jpg) |
+| 27 | [before](benchmarks/27-before.jpg) | [after](benchmarks/27-after.jpg) |
+| 28 | [before](benchmarks/28-before.jpg) | [after](benchmarks/28-after.jpg) |
+| 29 | [before](benchmarks/29-before.jpg) | [after](benchmarks/29-after.jpg) |
+| 30 | [before](benchmarks/30-before.jpg) | [after](benchmarks/30-after.jpg) |
+| 31 | [before](benchmarks/31-before.jpg) | [after](benchmarks/31-after.jpg) |
+| 32 | [before](benchmarks/32-before.jpg) | [after](benchmarks/32-after.jpg) |
+| 33 | [before](benchmarks/33-before.jpg) | [after](benchmarks/33-after.jpg) |
+| 34 | [before](benchmarks/34-before.jpg) | [after](benchmarks/34-after.jpg) |
+| 35 | [before](benchmarks/35-before.jpg) | [after](benchmarks/35-after.jpg) |
+| 36 | [before](benchmarks/36-before.jpg) | [after](benchmarks/36-after.jpg) |
