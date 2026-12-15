@@ -15,7 +15,7 @@
 - 不止一个入口：ComicRead、OpenAI Images、网页 UI、CLI
 - 不止云端：传统翻译 API 与 LLM 都能接
 
-不是 MMT 的加速版或界面重做版。和 MMT 的主要差异：
+不是 manga-image-translator 的加速版或界面重做版。和它的主要差异：
 
 - **更轻**：CPU ONNX，不依赖 CUDA PyTorch；镜像自带模型约 1GB
 - **CPU 路径更快**：PP-OCRv6 + LaMa ONNX
@@ -25,7 +25,7 @@
 
 ## 2. 非目标
 
-桌面 GUI、Windows 原生安装包、模型训练、强制 GPU、上色/超分、复刻 MMT 的 `front/` 与 `MangaStudio`。
+桌面 GUI、Windows 原生安装包、模型训练、强制 GPU、上色/超分、复刻 manga-image-translator 的 `front/` 与 `MangaStudio`。
 
 ---
 
@@ -58,13 +58,13 @@
 | **CLI** | `imagesmith translate` | 批量与自动化 |
 | **能力** | `GET /v1/capabilities` | 声明表 + 当前默认值（参数、翻译器/擦字器可用性、上传上限） |
 
-**宽容解析**：请求里的 `config` 可以是完整 MMT 配置 JSON——不认识的键忽略、不认识的枚举保留服务端默认，**永不 4xx/5xx**（流式接口永远 200 + 状态 2 错误帧）。阶段名与上游逐字一致。
+**宽容解析**：请求里的 `config` 可以是完整 manga-image-translator 配置 JSON——不认识的键忽略、不认识的枚举保留服务端默认，**永不 4xx/5xx**（流式接口永远 200 + 状态 2 错误帧）。阶段名与原项目逐字一致。
 
 ---
 
 **已验证客户端**：
 
-- **[ComicRead](https://github.com/hymbz/ComicReadScript)**：`/translate/with-form/image/stream` 帧流，直接可用；默认配置是给 MMT 调的（detection_size 1024 / box_threshold 0.8），建议改成我们的配置（detection_limit 2048 / box_threshold 0.45）
+- **[ComicRead](https://github.com/hymbz/ComicReadScript)**：`/translate/with-form/image/stream` 帧流，直接可用；默认配置是给 manga-image-translator 调的（detection_size 1024 / box_threshold 0.8），建议改成我们的配置（detection_limit 2048 / box_threshold 0.45）
 - **[Flare](https://github.com/flaresocialapp/Flare)**：`/v1/images/edits`（OpenAI Images）；**需要反向代理（HTTPS）**——Flare 是 Android 应用，Android 默认禁止明文 HTTP（cleartext），直连 `http://` 会被系统拦
 
 ---
@@ -74,7 +74,7 @@
 **三层覆盖**：请求参数 > 服务端默认（环境变量 / config 文件）> 内置默认。
 
 - **声明表** `params.py` 的 `PARAMS`（22 个可调参数）是唯一真相：兼容层、`GET /v1/capabilities`、网页控件全部从它生成；另 20 个字段登记在 `NOT_TUNABLE`（部署/安全类，不给页面改）。新增 `Config` 字段两处都没登记 → `tests/test_params.py` 失败。
-- **别名集中**：`_LANG`、`_INPAINTER`、`_TRANSLATOR`、`_BUBBLE`、`_DIRECTION` 等；MMT 的枚举值全部能解析（只保名字，不保权重）。
+- **别名集中**：`_LANG`、`_INPAINTER`、`_TRANSLATOR`、`_BUBBLE`、`_DIRECTION` 等；原项目的枚举值全部能解析（只保名字，不保权重）。
 - **未知翻译器**：请求里点名不认识的 → 400 `unsupported_translator`（流式入口错误帧）；配置文件写错 → 保留原文。
 
 **关键默认值**：
@@ -83,7 +83,7 @@
 |---|---|---|
 | `detection_limit` | 2048 | 1024 时斜排小字被切成竖条 |
 | `box_threshold` | 0.45 | PP-OCRv6_manga 专用 det 更敏感 |
-| `unclip_ratio` | 2.3 | 与 MMT 一致，框外扩够包住描边 |
+| `unclip_ratio` | 2.3 | 与原项目一致，框外扩够包住描边 |
 | `mask_dilation` | 7 | 实际膨胀按 `min(7, 0.18×min(w,h))` 封顶 |
 | `inpaint_max_edge` | 512 | ROI 最长边上限，内存/速度折中 |
 | `erase_feather` | 0.5 | 羽化 sigma |
@@ -119,7 +119,7 @@
 |---|---|
 | detection | PP-OCRv6_manga det（ONNX），`detection_limit` 映射到长边限制 |
 | ocr | PP-OCRv6_manga rec；竖排按胜出候选的旋转；可选韩文 rec 按框路由 |
-| textline_merge | 移植 MMT（208 行）+ 自写分组 |
+| textline_merge | 移植 manga-image-translator（208 行）+ 自写分组 |
 | translating | 按气泡组批量；翻译器见 §8 |
 | mask-generation | 膨胀 + 文本区域 + `mask_dilation_offset` |
 | inpainting | 见 §9 |
@@ -221,8 +221,8 @@ imagesmith/
 | PP-OCRv6_manga det/rec + 字典 | `.ocr_models_manga/` | [PaddlePaddle](https://github.com/PaddlePaddle/PaddleOCR) → ONNX（[mg-chao/paddle-ocr-rs](https://github.com/mg-chao/paddle-ocr-rs)） | Apache-2.0 |
 | 韩文 rec | `.ocr_models_manga/ko_rec.onnx` | [PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx) | Apache-2.0 |
 | LaMa（lama_manga） | `.inpaint_models/lama_manga.onnx` | [neavo/lama-large-fp32-unified-webgpu](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（WebGPU 导出；本仓库插 Cast(f64↔f32) 补丁） | MIT |
-| comic-text-detector | `.ctd/ctd.onnx` | [mayocream/comic-text-detector-onnx](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，字节一致已比对；上游 [dmMaze/comic-text-detector](https://github.com/dmMaze/comic-text-detector) 为 GPL-3.0） | Apache-2.0（声明）/ 上游 GPL-3.0 |
-| Koharu（YOLO26s-seg） | `.koharu/koharu.onnx` | [Liiesl/bubble-segment-onnx](https://huggingface.co/Liiesl/bubble-segment-onnx) ← 上游 [mayocream/koharu-yolo26s](https://huggingface.co/mayocream/koharu-yolo26s) | **AGPL-3.0** |
+| comic-text-detector | `.ctd/ctd.onnx` | [mayocream/comic-text-detector-onnx](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，字节一致已比对；来源 [dmMaze/comic-text-detector](https://github.com/dmMaze/comic-text-detector) 为 GPL-3.0） | Apache-2.0（声明）/ 原项目 GPL-3.0 |
+| Koharu（YOLO26s-seg） | `.koharu/koharu.onnx` | [Liiesl/bubble-segment-onnx](https://huggingface.co/Liiesl/bubble-segment-onnx) ← 来源 [mayocream/koharu-yolo26s](https://huggingface.co/mayocream/koharu-yolo26s) | **AGPL-3.0** |
 
 **废案（不进镜像/下载清单）**：`aot.onnx`（[ogkalu/aot-inpainting](https://huggingface.co/ogkalu/aot-inpainting)，快档擦字，实测效果不可用，留作空位）、`.ocr_models/`（通用 PP-OCRv6，代码无引用）。
 
@@ -247,8 +247,8 @@ imagesmith/
 ## 13. 许可与声明
 
 - 本项目以 **GPL-3.0** 发布，永久开源，不会闭源。
-- 因移植 MMT 的排版与配置代码，本项目构成其衍生作品，必须沿用 GPL-3.0。
-- **本项目由 AI 重构**：代码由 AI 代理在人类指导下生成，原始项目 MMT 为人类作品。README 顶部显著标注这一事实，不得暗示与原作者的隶属或背书关系。
+- 因移植 manga-image-translator 的排版与配置代码，本项目构成其衍生作品，必须沿用 GPL-3.0。
+- **本项目由 AI 重构**：代码由 AI 代理在人类指导下生成，原始项目 manga-image-translator 为人类作品。README 顶部显著标注这一事实，不得暗示与原作者的隶属或背书关系。
 
 ---
 
