@@ -31,12 +31,56 @@
 
 四页示例（DeepSeek 翻译，1280 宽）：左原文，右 ImageSmith 输出。（示例不会经常更新，不完全代表当前效果）译文按**气泡内接框**排版，字号是二分出来的最大可读字号；相切气泡的整句会切开、按原文比例分回各泡。
 
-| 原文 | ImageSmith |
-|---|---|
-| ![原文](docs/sample-01-before.png) | ![输出](docs/sample-01-after.png) |
-| ![原文](docs/sample-14-before.png) | ![输出](docs/sample-14-after.png) |
-| ![原文](docs/sample-18-before.jpg) | ![输出](docs/sample-18-after.png) |
-| ![原文](docs/sample-24-before.png) | ![输出](docs/sample-24-after.png) |
+<table>
+  <thead>
+    <tr>
+      <th align="center" width="50%">Original</th>
+      <th align="center" width="50%">ImageSmith</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" width="50%">
+        <a href="docs/sample-01-before.png"><img alt="01 Original" src="docs/sample-01-before.png" /></a>
+        <br />
+        <a href="#">(Source: TBD)</a>
+      </td>
+      <td align="center" width="50%">
+        <a href="docs/sample-01-after.png"><img alt="01 Output" src="docs/sample-01-after.png" /></a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="50%">
+        <a href="docs/sample-14-before.png"><img alt="14 Original" src="docs/sample-14-before.png" /></a>
+        <br />
+        <a href="#">(Source: TBD)</a>
+      </td>
+      <td align="center" width="50%">
+        <a href="docs/sample-14-after.png"><img alt="14 Output" src="docs/sample-14-after.png" /></a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="50%">
+        <a href="docs/sample-18-before.jpg"><img alt="18 Original" src="docs/sample-18-before.jpg" /></a>
+        <br />
+        <a href="#">(Source: TBD)</a>
+      </td>
+      <td align="center" width="50%">
+        <a href="docs/sample-18-after.png"><img alt="18 Output" src="docs/sample-18-after.png" /></a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="50%">
+        <a href="docs/sample-24-before.png"><img alt="24 Original" src="docs/sample-24-before.png" /></a>
+        <br />
+        <a href="#">(Source: TBD)</a>
+      </td>
+      <td align="center" width="50%">
+        <a href="docs/sample-24-after.png"><img alt="24 Output" src="docs/sample-24-after.png" /></a>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
 更多示例与各阶段耗时见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 
