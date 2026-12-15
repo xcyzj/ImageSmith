@@ -61,9 +61,8 @@ services:
       IMAGESMITH_DEBUG_DIR: debug
     volumes:
       - ./config:/config:ro
-      # 模型目录：models/ 里放 .ocr_models_manga / .inpaint_models / .bubble_models
-      # （隐藏目录，Linux 下 ls -a 才看得到；也可以改成显式挂载三个子目录）
-      - ./models:/app/assets:ro
+      # 模型已随镜像（约 390MB，见 Dockerfile）。要覆盖（例如换别的模型）就取消注释：
+      # - ./models:/app/assets:ro
       # 调试抓包落盘：原图 / 译图 / 识别结果
       - ./debug:/app/debug
       # 代码目录直接挂进来：改代码后只需 restart，不用重新 build（省掉构建等待）
