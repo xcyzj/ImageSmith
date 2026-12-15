@@ -274,7 +274,7 @@ IMAGESMITH_DEEPSEEK_EXTRA_JSON='{"thinking":null}'                 # 连这个�
 ## 借物表（摘要）
 
 - **代码移植**：[zyddnys/manga-image-translator](https://github.com/zyddnys/manga-image-translator)（GPL-3.0）——配置模型、排版、文本行合并、翻译器
-- **模型权重**：[PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）、[韩文 PP-OCRv5 rec](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx)（Apache-2.0）、[气泡检测 RT-DETR](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)（Apache-2.0）、[LaMa](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（MIT，CPU 兼容补丁）、[comic-text-detector](https://github.com/dmMaze/comic-text-detector)（GPL-3.0，本仓库导出 ONNX）、[Koharu YOLO26s-seg](https://huggingface.co/Liiesl/bubble-segment-onnx)（AGPL-3.0，用户口径「只开源不商用」）
+- **模型权重**：[PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）、[韩文 PP-OCRv5 rec](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx)（Apache-2.0）、[气泡检测 RT-DETR](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)（Apache-2.0）、[LaMa](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（MIT，CPU 兼容补丁）、[comic-text-detector](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，上游 GPL-3.0）、[Koharu YOLO26s-seg](https://huggingface.co/Liiesl/bubble-segment-onnx)（AGPL-3.0，用户口径「只开源不商用」）
 - **算法参考**：[koharu-rs/koharu](https://github.com/koharu-rs/koharu)（Apache-2.0/MIT）——竖排布局与避头尾思路（未复制代码）
 
 逐条许可与借用范围见 [DESIGN.md §16 借物表](DESIGN.md#16-借物表)。
