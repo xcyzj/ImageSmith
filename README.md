@@ -179,7 +179,7 @@ python -m venv .venv
 | GET  | `/healthz`                                  | 健康检查（含 `rss_mb`）                                                                                                                                            |
 | GET  | `/v1/models`                                | 模型列表：`gpt-image-1`（OpenAI Images 客户端用）、`image-translate`、`image-translate-bubble`                                                                           |
 | GET  | `/v1/capabilities`                          | 声明表 + 当前默认值（参数类型/范围/枚举/标签、翻译器与擦字器可用性、上传上限）                                                                                                                  |
-| POST | `/translate/with-form/image/stream`         | **ComicRead** 帧流：multipart `image` + `config`(MMT JSON)；帧 = 1 字节状态 + 4 字节大端长度 + 载荷                                                                          |
+| POST | `/translate/with-form/image/stream`         | **ComicRead** 帧流：multipart `image` + `config`(manga-image-translator JSON)；帧 = 1 字节状态 + 4 字节大端长度 + 载荷                                                                          |
 | POST | `/translate/with-form/image`                | 同上，一次性返回 PNG                                                                                                                                                |
 | POST | `/v1/images/edits`                          | **OpenAI Images** 协议：multipart `image` 或 `image[]`（也支持 JSON + data URL）；prompt 写 "translate to English" 可改目标语言；返回 `{"created":..,"data":[{"b64_json":..}]}` |
 | POST | `/v1/images/generations`                    | 不支持文生图：固定 400 `unsupported_capability`                                                                                                                      |
@@ -192,7 +192,7 @@ python -m venv .venv
 
 | 客户端 | 协议 | 说明 |
 |---|---|---|
-| [ComicRead](https://github.com/hymbz/ComicReadScript) | `/translate/with-form/image/stream`（帧流） | 直接可用；**默认配置是给 MMT 调的**（detection_size 1024 / box_threshold 0.8），建议改成我们的配置（detection_limit 2048 / box_threshold 0.45） |
+| [ComicRead](https://github.com/hymbz/ComicReadScript) | `/translate/with-form/image/stream`（帧流） | 直接可用；**默认配置是给 manga-image-translator 调的**（detection_size 1024 / box_threshold 0.8），建议改成我们的配置（detection_limit 2048 / box_threshold 0.45） |
 | [Flare](https://github.com/flaresocialapp/Flare) | `/v1/images/edits`（OpenAI Images） | 需要反向代理（HTTPS）：Android 默认禁止明文 HTTP（cleartext），直连 `http://` 会被系统拦；前面加 Caddy/nginx 提供 TLS 即可 |
 
 ## 技术栈
@@ -220,7 +220,7 @@ python -m venv .venv
 ## 借物表（摘要）
 
 - **代码移植**：[zyddnys/manga-image-translator](https://github.com/zyddnys/manga-image-translator)（GPL-3.0）——配置模型、排版、文本行合并、翻译器
-- **模型权重**：[PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）、[韩文 PP-OCRv5 rec](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx)（Apache-2.0）、[气泡检测 RT-DETR](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)（Apache-2.0）、[LaMa](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（MIT，CPU 兼容补丁）、[comic-text-detector](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，上游 GPL-3.0）、[Koharu YOLO26s-seg](https://huggingface.co/Liiesl/bubble-segment-onnx)（AGPL-3.0）
+- **模型权重**：[PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）、[韩文 PP-OCRv5 rec](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx)（Apache-2.0）、[气泡检测 RT-DETR](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)（Apache-2.0）、[LaMa](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（MIT，CPU 兼容补丁）、[comic-text-detector](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，原项目 GPL-3.0）、[Koharu YOLO26s-seg](https://huggingface.co/Liiesl/bubble-segment-onnx)（AGPL-3.0）
 - **算法参考**：[koharu-rs/koharu](https://github.com/koharu-rs/koharu)（Apache-2.0）——竖排布局与避头尾思路（未复制代码）
 
 逐条许可与借用范围见 [DESIGN.md §16 借物表](DESIGN.md#16-借物表)。
