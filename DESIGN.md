@@ -15,29 +15,17 @@
 - 不止一个入口：ComicRead、OpenAI Images、网页 UI、CLI
 - 不止云端：传统翻译 API 与 LLM 都能接
 
-不是 MMT 的加速版或界面重做版。它针对 MMT 的三个结构性问题：
+不是 MMT 的加速版或界面重做版。和 MMT 的主要差异：
 
-1. **重**：镜像 15GB（CUDA PyTorch + 启动时下载全部模型）
-2. **慢**：自研自回归 OCR 在 CPU 上 2.5s/页，擦字 4–12s/页
-3. **封闭**：配置完全由前端下发，服务端无法定默认值；协议只有一种
+- **更轻**：CPU ONNX，不依赖 CUDA PyTorch；镜像自带模型约 1GB
+- **CPU 路径更快**：PP-OCRv6 + LaMa ONNX
+- **配置服务端可定默认值**：请求 > 服务端默认 > 内置
 
 ---
 
-## 2. 目标
+## 2. 非目标
 
-| # | 目标 | 状态 |
-|---|---|---|
-| G0 | 接口优先，内核零协议知识 | ✅ 内核不 import 任何协议模块 |
-| G1 | 兼容 ComicRead 现有脚本，零改动 | ✅ 帧流逐字兼容 |
-| G2 | 支持 OpenAI Images 协议 | ✅ `/v1/images/edits` |
-| G3 | i3-8100 上 3–5s/页 | 目标（实测 5–11s，翻译往返占大头） |
-| G4 | 镜像 ≤600MB | 目标（含模型约 1GB，CPU 纯 ONNX） |
-| G5 | 排版与擦字不劣于 MMT | 100 页 A/B 盲评未执行 |
-| G6 | 模型可插拔，加模型不重建镜像 | ✅ 挂载覆盖 |
-| G7 | 服务端可定默认配置 | ✅ 请求 > 服务端默认 > 内置 |
-| G8 | 开源、可复现构建 | ✅ GPL-3.0 |
-
-**非目标**：桌面 GUI、Windows 原生安装包、模型训练、强制 GPU、上色/超分、复刻 MMT 的 `front/` 与 `MangaStudio`。
+桌面 GUI、Windows 原生安装包、模型训练、强制 GPU、上色/超分、复刻 MMT 的 `front/` 与 `MangaStudio`。
 
 ---
 
@@ -162,7 +150,7 @@
 - **兜底链**：`translator_fallback`（逗号分隔）；主源抛异常或整批返回空才换源
 - **视觉直译**：配 `IMAGESMITH_<厂商>_VISION_MODEL` 才出现「视觉」档；`vision: true/false` 可显式覆盖
 - **思考默认关闭**：统一带 `thinking: disabled`；要开用 `IMAGESMITH_<厂商>_EXTRA_JSON`
-- **未实现**：12 个离线模型（要 torch + GB 级权重，与 G4 冲突）、`*_2stage`
+- **未实现**：12 个离线模型（要 torch + GB 级权重，与镜像体积冲突）、`*_2stage`
 
 ---
 
