@@ -68,3 +68,4 @@ test image/
 
 # pytest 临时目录（basetemp 用 .ptN 命名）
 .pt*/
+models/
