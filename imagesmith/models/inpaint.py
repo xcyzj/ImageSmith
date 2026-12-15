@@ -80,18 +80,16 @@ class Eraser:
         return self._load_model()
 
     def _load_model(self):
-        """加载擦字模型：lama_fp32.onnx 优先（big-lama 回填质量明显好于 AOT），
-        没有就退回 aot.onnx。按输入名映射张量（两个模型的 input 顺序不同）。
-        文件损坏/被占用（下载写到一半）时逐个候选尝试，别让整页失败。"""
+        """加载擦字模型：lama_manga.onnx 优先（漫画微调 LaMa），缺了退回 aot.onnx
+        （aot 为预留空位，等找到替代模型再填）。按输入名映射张量（两个模型的
+        input 顺序不同）。文件损坏/被占用（下载写到一半）时逐个候选尝试，别让整页失败。"""
         if self._session is not None:
             return self._session
         # lama_manga（neavo unified ONNX，AnimeMangaInpainting 漫画微调权重）优先：
         # 与官方 big-lama 同架构但见过漫画数据，回填更对口；逐个候选尝试，
         # 缺文件/坏文件（下载写到一半）自动退回下一个，别让整页失败。
-        prefer = ["lama_manga.onnx", "lama_fp32.onnx", "lama.onnx"] \
-            if self.kind in ("auto", "lama") else []
-        if self.kind == "lama":
-            prefer = ["lama_manga.onnx", "lama_fp32.onnx", "lama.onnx"]
+        prefer = ["lama_manga.onnx"] if self.kind in ("auto", "lama") else []
+        # aot.onnx 留作空位：等找到更好的替代模型再填
         candidates = prefer + ["aot.onnx"]
         from .backend import make_session
 
@@ -109,7 +107,7 @@ class Eraser:
             # 输入按名字认：带 mask 的张量给掩码，另一个给图。认不出就按原顺序。
             self._mask_idx = next((i for i, n in enumerate(self._names) if "mask" in n.lower()), 1)
             self._img_idx = 1 - self._mask_idx
-            # 固定空间尺寸的导出（Carve lama_fp32 = 512×512）要整块补边，记下目标尺寸；
+            # 固定空间尺寸的导出模型（如 512×512）要整块补边，记下目标尺寸；
             # 动态尺寸（AOT）记 None。
             shp = self._session.get_inputs()[self._img_idx].shape
             self._fixed_hw = (shp[2], shp[3]) if len(shp) == 4 and all(
@@ -437,7 +435,7 @@ class Eraser:
             return None
         h0, w0 = roi.shape[:2]
         fixed = getattr(self, "_fixed_hw", None)
-        # 固定输入的模型（Carve lama_fp32 = 512×512）：大 ROI 平铺成 512×512 窗口
+        # 固定输入的模型（如 512×512）：大 ROI 平铺成 512×512 窗口
         # 逐块推理。整块缩到 512 会把内容压糊（中央白衬衫区出现竖向涂抹、
         # 刊头缩成 512×29 的细丝），平铺保住原生分辨率；只有掩码下的像素会被
         # 采用（_blend 按 alpha），所以拼接质量只影响掩码附近。
