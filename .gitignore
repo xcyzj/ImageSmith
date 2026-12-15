@@ -70,3 +70,4 @@ test image/
 .pt*/
 models/
 tests/fixtures/用户确认真值.csv
+web_results/
