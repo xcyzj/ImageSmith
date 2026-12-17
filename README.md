@@ -1,5 +1,7 @@
 # ImageSmith
 
+<p><strong>简体中文</strong> · <a href="README.EN.md">English</a></p>
+
 > **本项目由 AI 重构。**
 > 本仓库的代码由 AI 代理（DeepSeek Harness）在人类指导下重写生成。
 > 原始项目为 [zyddnys/manga-image-translator](https://github.com/zyddnys/manga-image-translator)（GPL-3.0）——
@@ -20,11 +22,14 @@
 - [快速开始](#快速开始)
 - [开发](#开发)
 - [环境变量](#环境变量)
+  - [常用](#常用)
+  - [翻译器与密钥](#翻译器与密钥)
+  - [并发与性能](#并发与性能)
 - [接口](#接口)
+- [已验证客户端](#已验证客户端)
 - [技术栈](#技术栈)
-- [已知限制](#已知限制)
 - [文档](#文档)
-- [借物表](#借物表)
+- [借物表（摘要）](#借物表摘要)
 - [许可](#许可)
 
 ## 效果
