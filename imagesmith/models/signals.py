@@ -31,6 +31,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from pathlib import Path
 
 import cv2
@@ -340,12 +341,13 @@ def _nms_boxes(items, iou_thr: float = 0.5):
 
 
 def _pick_bubble(items, meta, rect: tuple[int, int, int, int], min_conf: float,
-                 cache: dict):
+                 cache: dict, timing: dict[str, float] | None = None):
     """按几何覆盖挑覆盖该 region 最好的气泡 mask（不按 conf 排序，Hy 定标口径）。
 
     框级预筛：mask 被门在框内，所以 mask.sum ≥ 0.35×rect_area 的必要条件是
     box 面积 ≥ 0.35×rect_area——不满足的候选直接跳过，掩码解码只发生在
     通过预筛的少数候选上（这就是惰性解码省时间的地方）。
+    timing 非 None 时把掩码解码耗时累加进 timing["koharu_mask"]（子项计时用）。
     """
     x0, y0, x1, y1 = [max(0, int(v)) for v in rect]
     H, W = meta[6], meta[7]
@@ -372,7 +374,11 @@ def _pick_bubble(items, meta, rect: tuple[int, int, int, int], min_conf: float,
             continue
         cached = cache.get(i)
         if cached is None:
+            t_dec = time.perf_counter()
             cached = cache[i] = _koh_decode_mask(cand, meta)
+            if timing is not None:
+                timing["koharu_mask"] = timing.get("koharu_mask", 0.0) + (
+                    time.perf_counter() - t_dec)
         mask, moff = cached
         sub = mask[y0 - moff:y1 - moff, x0:x1]
         cov = float(sub.mean())
@@ -588,7 +594,8 @@ def _halo_side(gray: np.ndarray, ctd_seg, rect, bubble=None) -> tuple[int, int]:
 def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
            det_boxes: list[tuple[int, int, int, int]], det_labels: np.ndarray,
            ctd_seg: np.ndarray | None = None, ctd_backend: str = "auto",
-           ctd_enabled: bool = True) -> None:
+           ctd_enabled: bool = True,
+           timing: dict[str, float] | None = None) -> None:
     """整页一次：给每个 region 算信号（r.sig）并预写 r.erase_mode。
 
     - Koharu 每页只推理一次（conf=1e-4 全量候选），主链路挑 mask 用 conf≥0.001，
@@ -602,6 +609,8 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
         6. 兜底                                         → lama
     - Koharu 缺失/失败时信号降级：m_std=-1、has_mask=False，
       det_cls 与 textured 仍可用，决策落到 2/3/6。
+    - timing 非 None 时写入子项：koharu_detect（推理+NMS）、koharu_mask（掩码惰性解码），
+      以及 assign 内部自行触发 CTD 时的 ctd 时间。
     """
     sess = _koharu_session()
     H, W = img.shape[:2]
@@ -612,7 +621,10 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
     # coverage 1.1% 且字幕零覆盖——第一轮红色标记叠在暗红字上没看出来，误判）。
     # 两者并集互补盲区；CTD 缺失时退 det_prob 单路。
     if ctd_seg is None and ctd_enabled:
+        t_ctd = time.perf_counter()
         ctd_seg = ctd_page_seg(img, ctd_backend)
+        if timing is not None:
+            timing["ctd"] = timing.get("ctd", 0.0) + (time.perf_counter() - t_ctd)
     excl = glyph.copy()
     if ctd_seg is not None:
         excl = excl | ctd_seg
@@ -623,8 +635,12 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
     if sess is not None:
         # conf=1e-4 一次拿全量候选（只出框不解码掩码）；主链路挑选时再按
         # 0.001 过滤（② 口径），掩码惰性解码（cache 按候选去重）
+        t_kd = time.perf_counter()
         items, meta = _koh_detect(sess, img, KOH_RESCUE_CONF)
         items = _nms_boxes(items)
+        if timing is not None:
+            timing["koharu_detect"] = timing.get("koharu_detect", 0.0) + (
+                time.perf_counter() - t_kd)
 
     inst_ids: dict[int, int] = {}
     for r in regions:
@@ -636,10 +652,10 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
         det_cls = _det_cls_for(r.rect, det_boxes, det_labels) if det_boxes else -1
         mask = None
         if sess is not None:
-            picked = _pick_bubble(items, meta, r.rect, KOH_MAIN_CONF, cache)
+            picked = _pick_bubble(items, meta, r.rect, KOH_MAIN_CONF, cache, timing)
             if picked is None and det_cls in (0, 1):
                 # ② 定向救援：仅「无 mask 且 det_cls∈{0,1}」时放宽到 1e-4 重挑
-                picked = _pick_bubble(items, meta, r.rect, KOH_RESCUE_CONF, cache)
+                picked = _pick_bubble(items, meta, r.rect, KOH_RESCUE_CONF, cache, timing)
             if picked is not None:
                 mask_blk, moff = picked[3], picked[4]
                 if mask_blk.shape[0] != H:

@@ -498,9 +498,14 @@ class Pipeline:
         """
         cfg = self.cfg
         t = time.perf_counter()
+        # 子项计时（textline_merge 阶段拆解，只增不改；textline_merge 仍是阶段总时）
+        for k in ("bubble_det", "merge_geom", "ctd", "koharu",
+                  "koharu_detect", "koharu_mask", "merge_post"):
+            timing[k] = 0.0
         found = None
         boxes = None
         det_labels_kept = np.zeros(0, dtype=np.int64)
+        t_b = time.perf_counter()
         if cfg.bubble_detector != "off":
             try:
                 # detector 原始三类：0/1=有气泡承载体，2=压图字；保留框只喂分组
@@ -513,9 +518,11 @@ class Pipeline:
                 log.warning("bubble detector unavailable (%s); falling back to white regions", exc)
         if found is None:
             found = label_bubbles(page.image, lines)
+        timing["bubble_det"] = time.perf_counter() - t_b
         # 白底连通域只作渲染/擦除参考，不能当"合并许可"：它只说明这片是白的，
         # 不说明这几行是一段话——合并仍交给几何。
         labels = [f[2] for f in found] if boxes else [-1] * len(lines)
+        t_g = time.perf_counter()
         regions = merge_lines(lines, cfg, labels=labels,
                               bubbles=[f[0] for f in found],
                               fills=[f[1] for f in found])
@@ -523,18 +530,28 @@ class Pipeline:
             for r in regions:
                 r.in_bubble = in_balloon(r.rect, boxes)
         regions = _sanitize(regions)
+        timing["merge_geom"] = time.perf_counter() - t_g
         # 擦除前一次性算 region 级信号 + erase_mode（Koharu mask / m_std / det_cls /
         # textured），is_art_text 的气泡证据豁免要消费它。
         ctd_seg = None
+        t_c = time.perf_counter()
         try:
             ctd_seg = signals.ctd_page_seg(page.image, backend=cfg.ctd_backend)
+            timing["ctd"] = time.perf_counter() - t_c
+            t_k = time.perf_counter()
             signals.assign(page.image, det_prob, regions, boxes or [], det_labels_kept,
-                           ctd_seg=ctd_seg)
+                           ctd_seg=ctd_seg, timing=timing)
+            timing["koharu"] = time.perf_counter() - t_k
             # 同一 Koharu 实例的 region 按几何确认后合并；译文按合并后的整段生成
+            t_p = time.perf_counter()
             regions = merge_by_instance(regions, cfg)
+            timing["merge_post"] = time.perf_counter() - t_p
         except Exception:
             log.exception("signals assign failed; erase_mode 退回默认 lama")
+            timing["ctd"] = timing["ctd"] or (time.perf_counter() - t_c)
+        t_a = time.perf_counter()
         _mark_art_flags(page.image, regions)
+        timing["merge_post"] += time.perf_counter() - t_a
         page.regions = regions
         timing["textline_merge"] = time.perf_counter() - t
         return regions, ctd_seg, boxes
