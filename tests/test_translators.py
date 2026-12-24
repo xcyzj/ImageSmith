@@ -88,7 +88,7 @@ def test_local_endpoints_need_explicit_base(monkeypatch):
 
 
 def test_legacy_imagsmith_baidu_names_are_gone(monkeypatch):
-    """旧名正式退役（2026-11-09）：只设 IMAGESMITH_BAIDU_* 不再算配好百度。"""
+    """旧名已退役：只设 IMAGESMITH_BAIDU_* 不再算配好百度。"""
     monkeypatch.setenv("IMAGESMITH_BAIDU_APPID", "app")
     monkeypatch.setenv("IMAGESMITH_BAIDU_KEY", "secret")
     ok, reason, _ = registry.available(registry.BY_ID["baidu"])

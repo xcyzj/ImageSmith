@@ -58,7 +58,7 @@ def resolve_font(cfg: Config) -> str:
         if d.is_dir():
             # 目录里可能同时放多个字重（思源黑体 SC 常见 7 档）。正文用 Medium：
             # 比 Regular 厚、比 Bold 稳，小字号最清楚。按偏好顺序挑，
-            # 其余字重留着给「按角色分字重」用（见 HY/待办/10）。
+            # 其余字重留着给「按角色分字重」用。
             files = [p for p in d.iterdir()
                      if p.suffix.lower() in (".ttf", ".otf", ".ttc")]
             for want in ("medium", "regular", "normal", "light", "bold"):
@@ -478,7 +478,7 @@ def _safe_box(region, holes=None, shape_mask=None) -> tuple[float, float, float,
     - 气泡内接框决定"能写多大"，用连通域填充率近似椭圆内切；
     - 文字块外扩框兜底——气泡要是判歪了（比如连到版面留白），也不会写到画面别处。
 
-    2026-11-15：有 Koharu 实例 mask（region.bubble_mask，signals.assign 已挂上）
+    有 Koharu 实例 mask（region.bubble_mask，signals.assign 已挂上）
     时改用 **mask 在气泡框内的实际外接矩形** 代替 0.70 系数的保守内接框。
     依据：MMT `rendering/__init__.py::resize_regions_to_font_size` 是让文字块
     适配原区域形状，而我们此前一律按最保守的内接矩形缩字。边界来自 mask 本身，
@@ -513,7 +513,7 @@ def _safe_box(region, holes=None, shape_mask=None) -> tuple[float, float, float,
                 mbx1 = sx0 + int(xs.max()) + 1 - px
                 mby1 = sy0 + int(ys.max()) + 1 - py
                 if mbx1 > mbx0 and mby1 > mby0:
-                    # 2026-11-16（B 方案）：mask 只给「形状」，文字块还要留在
+                    # mask 只给「形状」，文字块还要留在
                     # **宽的那一段**里。直接用 mask 外接框会让块顶到椭圆弧顶，
                     # 而字号按"每一行都要塞进它那一带"来算 → 最窄的弧顶带
                     # 决定整泡字号（18 区0 实测 21px 起不来）。
@@ -660,7 +660,7 @@ def _shape_span(mask, y0, y1, x0, x1, vertical=False, fallback=None):
     return (lo, hi)
 
 
-# 描边策略（2026-11-16）：判定只看**擦除后的底图**，颜色只看字色。
+# 描边策略：判定只看**擦除后的底图**，颜色只看字色。
 # MTT 是"描边色=该区平均底色"（`textblock.py:326` 每区一个平均色），透明泡后面是
 # 画面，平均出来是脏中间色 → 局部对不上的灰糊边。这里改成：
 #   背后有画面（erase_mode=lama）或字与底对比不足 → 描边；颜色取**与字色相反**的黑/白，
@@ -671,7 +671,7 @@ def _shape_span(mask, y0, y1, x0, x1, vertical=False, fallback=None):
 def _stroke_side(region, gray, box, ink) -> int:
     """要不要描边、往哪边描：1=白边、-1=黑边、0=不描。
 
-    默认判据（2026-11-16 19:02 用户定的默认），两段：
+    默认判据，两段：
       ① 看**擦除路由**：`erase_mode == "lama"` = 背后是网点/画面/半透明底 → 描；
          `flat` = 文字压在实底（气泡 / 纯色框）→ 不描。这比“量底图 std”可靠：
          LaMa 会把文字区抹平，块内 std 只有 17–22，按块内 std≥25 判会漏掉 24 号一半的透明泡。
@@ -703,7 +703,7 @@ def _stroke_px(size: int, side: int, measured: int = 0, orig_fs: float = 0.0) ->
     """描边宽度（px）。原文有描边时按**实测厚度**等比还原，否则用 7%。
 
     实测（24 号「小青…」环灰 254,252→223）原文只有 2px；固定 7% 在 40px 字号下
-    会画成 3px，明显比原文粗 —— 用户就是因此觉得"纯色泡多了白边"。
+    会画成 3px，明显比原文粗，会出现"纯色泡多了白边"的观感。
     """
     if not side:
         return 0
@@ -981,7 +981,7 @@ def _render_region(ctx: _RenderCtx, item: tuple) -> None:
     region_rot = float(getattr(region, "angle", 0.0) or 0.0)
     layer = pil_target = None
     rot_center = None
-    # 默认开启（2026-11-16）：只在 |angle| ≥ 8° 且检测器给了定向四点时才走这条路，
+    # 默认开启：只在 |angle| ≥ 8° 且检测器给了定向四点时才走这条路，
     # 全量 36 页里仅 3 个区命中（16 区1 −17.1°、07 区10 −17.1°、24 区8 −25.9°）。
     # `IMAGESMITH_NO_ROTATE=1` 可关闭。
     if abs(region_rot) >= 8.0 and not env_flag("NO_ROTATE"):
@@ -1026,7 +1026,7 @@ def _render_region(ctx: _RenderCtx, item: tuple) -> None:
         fnt = _font(font_path, sz)
         ops_ = []
         cells_ = []
-        # 块锚点：对齐原文文字块中心（用户原话「文字和原始图像对齐」），
+        # 块锚点：对齐原文文字块中心（「文字和原始图像对齐」），
         # 在安全框的富余量内滑动，不推出气泡。
         ry0, ry1 = region.rect[1], region.rect[3]
         rx0, rx1 = region.rect[0], region.rect[2]

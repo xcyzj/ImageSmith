@@ -1,6 +1,6 @@
 """把 MMT / 其他客户端的配置 JSON 翻译成 ImageSmith 的 Config。
 
-原则（DESIGN §5.6）：**宽容解析**——认识的字段就映射，不认识的一律忽略并告警，
+原则：**宽容解析**——认识的字段就映射，不认识的一律忽略并告警，
 绝不因为某个枚举值不认识就返回 4xx/5xx。这正是 hgmzhn/manga-translator-ui
 接不了 ComicRead 的原因。
 
@@ -37,8 +37,8 @@ def _get_path(d: Any, path: str):
 
 
 # 客户端会发、我们"有意不生效"的键：必须显式登记理由，并写进 /debug/meta。
-# 教训：2026-11-08 因为 box_threshold 被映射到一个不存在的字段，一整轮阈值对比
-# 全跑在同一组参数上，客户端却以为设置生效了。宁可多列一张表，也不要静默。
+# 教训：box_threshold 曾被映射到一个不存在的字段，一整轮阈值对比全跑在同一组
+# 参数上，客户端却以为设置生效了。宁可多列一张表，也不要静默。
 _IGNORED = {
     "kernel_size": "MMT 的掩码膨胀核；我们用 mask_dilation 并按其自身尺度封顶",
     "detector.detector": "只有 ppocr-v6 一个检测器，任何名字都映射到它",

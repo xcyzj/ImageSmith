@@ -1,6 +1,6 @@
 """③ 两路合并：region 级擦除信号预计算 + erase_mode 决策。
 
-设计来自 `HY/验证/实现思路_两路合并.md`（Hy），落地原则：
+落地原则：
 - **决策与执行分离**：在擦除开始前用**原图**一次性给每个 region 算 erase_mode，
   `_fill` 只照着执行。旧的 ring_*/flat_ok/_cover_score 判据在填色那一刻猜底色，
   且用的是被前序区域擦过的图（逐区域串行污染），全部退役（函数保留可回滚）。
@@ -9,7 +9,7 @@
   （Koharu 对无轮廓透底气泡结构性失明，5 区无候选）从质量风险降级为性能风险。
 - 信号源全部复用已有资产，不新增权重：
   - Koharu（41MB，Liiesl/bubble-segment-onnx，实例 mask）——推理与挑选逻辑
-    照搬 Hy 的 `HY/验证/collect_signals.py::koh_infer`（逐字移植，含 letterbox、
+    移植自早期参考实现（含 letterbox、
     proto 系数解码、类别内 NMS、几何覆盖挑选），阈值口径 = ①② 定标的
     conf 0.001 主链路 + 「无 mask 且 det_cls∈{0,1}」时 1e-4 定向救援。
   - det_cls：detector 原始三类（bubble.py::detect_raw，0/1=有气泡承载体，
@@ -18,11 +18,11 @@
   - textured：参考项目 TeeChinYean/Manga_Translate 的两段式判据
     （core/renderer.py:1165-1216：先测外环白/中调占比，环脏才回头看
     排除字形后的框内亮/中调/暗占比）。
-- m_std 阈值 15 = ① 定标结论（42 区 precision 100%，最优窗口 14.7<thr≤16.1）。
+- m_std 阈值 15 = 定标结论（42 区 precision 100%，最优窗口 14.7<thr≤16.1）。
   掩码内排除字像素的生产替代（det_prob 膨胀 vs 校准时的 CTD）已在 54 行
-  权威真值上复核（ZS/验证/verify_truth54.py），口径漂移见 ZS/CURRENT.md。
+  权威真值上复核。
 
-未决问题（落地时由用户逐个确认，不擅自定）：
+未决问题：
 - 艺术字擦除范围（有气泡证据的 arttext 走 LaMa，无证据的保持不擦——
   界限 = 气泡证据本身，见 pipeline.is_art_text 豁免）；
 - 21#7 字幕组水印擦不擦（当前：不擦不译，维持 keep_original）；
@@ -100,7 +100,7 @@ def _ctd_path() -> Path | None:
 def _ctd_prepare(img: np.ndarray, size: int = 1024):
     """历史预处理：BGR + INTER_AREA + 居中 114 边。
 
-    2026-11-22 曾短暂改成 MMT 的 RGB + INTER_LINEAR + 右下补零：同图 mask
+    曾短暂改成 MMT 的 RGB + INTER_LINEAR + 右下补零：同图 mask
     与 MMT 的 IoU 从 0.78–0.81 提到 1.0，但速度不变，且没有做整页视觉
     A/B，按“未验证的改动不留在默认路径”回滚。需要 MMT 对齐时再单独验。
     """
@@ -228,11 +228,11 @@ def ctd_page_seg(img: np.ndarray, backend: str = "auto") -> np.ndarray | None:
 
 
 # ---------------------------------------------------------------- Koharu 推理
-# 推理与挑选逻辑移植自 HY/验证/collect_signals.py（Hy），关键差异：
+# 推理与挑选逻辑移植自早期参考实现，关键差异：
 # 掩码**惰性解码**。conf=1e-4 时原始候选约 300 个，全量解码 proto 掩码
 # （300 次 256→1024 resize）要 2s 以上；实际被用到的不到 30 个。
 # 拆成 detect（只出框）→ NMS（只看框）→ 按几何预筛后惰性解码，单候选数学
-# 与 Hy 完全一致，m_std 口径不变。
+# 与参考实现完全一致，m_std 口径不变。
 def _koh_letterbox(img_rgb: np.ndarray, size: int = 1024):
     h, w = img_rgb.shape[:2]
     r = min(size / w, size / h)
@@ -342,7 +342,7 @@ def _nms_boxes(items, iou_thr: float = 0.5):
 
 def _pick_bubble(items, meta, rect: tuple[int, int, int, int], min_conf: float,
                  cache: dict, timing: dict[str, float] | None = None):
-    """按几何覆盖挑覆盖该 region 最好的气泡 mask（不按 conf 排序，Hy 定标口径）。
+    """按几何覆盖挑覆盖该 region 最好的气泡 mask（不按 conf 排序，定标口径）。
 
     框级预筛：mask 被门在框内，所以 mask.sum ≥ 0.35×rect_area 的必要条件是
     box 面积 ≥ 0.35×rect_area——不满足的候选直接跳过，掩码解码只发生在
@@ -413,7 +413,7 @@ def _inner_stats(img: np.ndarray, gray: np.ndarray, mask: np.ndarray,
     ⚠️ 曾试验"颜色距离 >90 一并排除"（bg_ref 参照），破质量红线：
     半透明气泡的透出纹理是"压低对比度"的，与底色差距 <90，被当近底像素
     剔掉后 4 个透明区误判 flat。已回退。要拿回彩色字实底区的 flat，
-    已验证的路只有接 CTD（+0.7s/页）做字排除，待用户拍板。
+    已验证的路只有接 CTD（+0.7s/页）做字排除。
     """
     # 窗口化：先裁到 mask 包围盒（外扩 2×erode 保证腐蚀边界不受裁剪影响），
     # 原来整页 erode + 整页布尔运算，15 号 338ms → 138ms。
@@ -672,8 +672,8 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
         has_mask = mask is not None
         m_std, n_inner, n_total = -1.0, 0, 0
         bright = dark = 0.0
-        # textured 先算：内缩深度按它分档（2026-11-16 实验，完成 Hy 撤销的
-        # 「内缩 7→15」——15 号实心彩泡的掩码把边缘渐变带算进内部，m_std 被
+        # textured 先算：内缩深度按它分档（内缩 7→15 的实验——15 号实心彩泡
+        # 的掩码把边缘渐变带算进内部，m_std 被
         # 顶到 16~21 全部误走 lama；深内缩 15 剥掉边缘带 → std 回 7.5 → flat。
         # 24 号透明泡 textured=True（泡内有透出纹理）保持 7px，不误判 flat）
         textured = _textured(gray, glyph, rects, H, W)

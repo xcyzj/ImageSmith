@@ -1,13 +1,9 @@
 # -*- coding: utf-8 -*-
-"""真值验收（唯一权威版）：用户确认真值 CSV × 当前管线路由，rect 重叠匹配。
+"""真值验收（唯一权威版）：人工确认真值 CSV × 当前管线路由，rect 重叠匹配。
 
-判据与实现来自 HY/验证/verify_truth_rect.py（Hy，2026-11-21）；2026-11-21
-合并入库为唯一版本，取代两处旧脚本：
-- ZS/验证/verify_truth.py（按 idx 序号匹配——代码几轮合并/拆分后序号漂移，
-  41/47 是系统性低估）；
-- HY/验证/verify_truth_rect.py（本体，未入库，换机器会丢）。
+按 rect 重叠匹配而非序号——代码几轮合并/拆分后序号会漂移。
 
-真值 CSV 入库到 tests/fixtures/（8KB 纯文本：坐标+标签+用户复核批注，
+真值 CSV 入库到 tests/fixtures/（8KB 纯文本：坐标+标签+复核批注，
 不含版权图像内容；图片类仍不入库，与 test_images 同规则）。
 
 跑法：.venv/Scripts/python tests/tools/verify_truth.py

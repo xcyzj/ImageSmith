@@ -132,7 +132,7 @@ class Config:
     font_path: str = ""
     font_size_min: int = 8
     font_size_max: int = 200
-    # 可读性下限：宁可轻微出框，也不要把字压成 10px 看不清（用户明确要"先看清"）
+    # 可读性下限：宁可轻微出框，也不要把字压成 10px 看不清
     font_size_readable: int = 12
     line_spacing: float = 1.18
     font_color: tuple[int, int, int] | None = None   # None = 按底色自动选

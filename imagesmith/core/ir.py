@@ -33,7 +33,7 @@ class Region:
     bubble_label: int = -1                # 所属气泡的连通域 id（-1 = 没找到）
     in_bubble: bool = True                # 文字是否真的在气球框内（气泡检测器判定，见 merge.in_balloon）
     # Koharu 实例掩码（页级 uint8 0/255，signals.assign 存引用；擦除阶段把
-    # CTD 归属掩码裁回气泡内，见 inpaint._region_mask——2026-11-15 整泡泛洪修复）。
+    # CTD 归属掩码裁回气泡内，见 inpaint._region_mask）。
     bubble_mask: Optional[np.ndarray] = None
     lines: list["Region"] = field(default_factory=list)   # 合并前的原始行
     # ③ 两路合并：擦除方式在擦除开始前用原图一次性预计算（signals.assign），
@@ -44,7 +44,7 @@ class Region:
     # det_cls=detector 原始类别（0/1=有气泡承载体，2=压图字，-1=无框）、
     # textured=参考项目式压图字判据、interior_clean=均匀实底护栏。
     sig: dict = field(default_factory=dict)
-    # 2026-11-15 原图窗口采集（signals.assign，擦除前）：render_page 拿到的是
+    # 原图窗口采集（signals.assign，擦除前）：render_page 拿到的是
     # 擦净图，看不到原文，这些是「按原文风格排版」的唯一依据。
     orig_fs: float = 0.0        # 原文字号：lines[].quad 短边中位数（MMT generic.py:413 同款）
     has_outline: bool = False   # 原文有描边（= halo != 0，兼容旧字段）

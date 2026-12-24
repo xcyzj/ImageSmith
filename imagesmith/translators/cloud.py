@@ -278,7 +278,7 @@ class MicrosoftTranslator(CloudTranslator):
     Headers: Ocp-Apim-Subscription-Key / Ocp-Apim-Subscription-Region
     Body: [{"Text": "..."}, ...]（最多 100 条、5 万字符）
 
-    注意不是 Bing 网页接口：那条无 key 路径 2026-11 实测已失效（205/404），
+    注意不是 Bing 网页接口：那条无 key 路径实测已失效（205/404），
     这里只实现要 key 的官方 REST。Region 对多服务/区域资源是必需的，全球资源
     可留空；所以它不参与 available()，只在有值时发头。
     """
@@ -323,7 +323,7 @@ class MicrosoftTranslator(CloudTranslator):
 class PapagoTranslator(CloudTranslator):
     """Papago 网页接口（MMT 同款）。
 
-    官方 Papago NMT API 已于 2024-02-29 停止服务，MMT 改用 papago.naver.com
+    官方 Papago NMT API 已停止服务，MMT 改用 papago.naver.com
     的网页接口：先从首页 main*.js 里读出版本号，再用 HMAC-MD5 生成
     `Authorization: PPG <guid>:<token>`。这是非官方、无契约的接口，随时可能失效，
     所以默认关闭（registry 里的 `flag_env` 要求显式 IMAGESMITH_ENABLE_PAPAGO=1）。
@@ -396,7 +396,7 @@ class AliyunTranslator(CloudTranslator):
     `Authorization: acs <AK>:<签名>`，签名覆盖 method/Accept/Content-MD5/
     Content-Type/Date/三个 x-acs-* 头和 URI 路径（顺序不能变）。
 
-    两个实测定律（2026-11-18 用真 key 验过）：
+    两个实测定律：
     1. `SourceText` 里塞 `\n` **能原样返回带换行的译文**，所以整页一次请求即可，
        不必像"一段一请求"那样把延迟叠起来；
     2. 鉴权/参数类错误（Code 10001/10004/10005…）返回的是错误体而不是译文，
@@ -563,7 +563,7 @@ class AliyunTranslator(CloudTranslator):
             raw = exc.read().decode("utf-8", "replace")
             # 鉴权失败时阿里云返回 **XML 或纯 Message** 而不是 JSON —— 不显式处理
             # 就只剩一个 JSONDecodeError，完全看不出是签名/AK 的问题。
-            # 实测（2026-11-19 禁用 AK）：HTTP 400 `Specified access key is disabled.`
+            # 实测（禁用 AK）：HTTP 400 `Specified access key is disabled.`
             log.warning("aliyun http %s: %s", exc.code, raw[:200])
             if exc.code < 500:               # 4xx = 账号级（AK 失效/签名错/参数错）
                 self._hard_failed = True

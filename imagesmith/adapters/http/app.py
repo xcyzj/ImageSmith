@@ -1,20 +1,20 @@
 """HTTP 服务层。
 
-两个入口，共用同一条内核管线（DESIGN §5.2：同一次翻译派生多种出口）：
+两个入口，共用同一条内核管线（同一次翻译派生多种出口）：
 
 1. `POST /translate/with-form/image/stream` —— ComicRead / MMT 生态的帧流协议
 2. `POST /v1/images/edits` / `GET /v1/models` —— OpenAI Images 协议（伪装的图片 AI）
 
 协议细节只活在这个文件里；内核（core/、models/、layout/）不知道调用者是谁。
 
-三条服务端约定（2026-11-09 统一，见 DESIGN §13.4）：
+三条服务端约定：
 
 * **所有入口共用一条执行路径**：先过 `_Gate` 并发闸门，再在**线程池**里跑同步管线。
   早先 `translate_once` / `openai_edits` 在 async 函数里直接调用 `Pipeline.run`，
   一次翻译 5–10 秒会把整个事件循环卡住，`/healthz` 和正在流式的请求一起排队。
 * **错误按协议分头处理**：流式永远 200 + 状态 2 错误帧（ComicRead 只认帧）；
   参数错（图解不出来、超限、config 不合法）返回 400；管线内部失败返回 500。
-  不认识的配置键**从不报错**（DESIGN §5.0 规则 3），只记日志。
+  不认识的配置键**从不报错**，只记日志。
 * **客户端断开要释放闸门**：翻页比翻译快时，旧页不能继续占着唯一的并发位。
 """
 from __future__ import annotations

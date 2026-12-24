@@ -98,7 +98,7 @@ class BaiduTranslator:
     def _retry_untranslated(self, out: list[str], chunk: list[str], src: str, dst: str) -> list[str]:
         """整批送翻译时百度按"整段"判语种，日文行会被当英文漏译，原样返回。
 
-        实测（2026-11-09）：一页 11 行混排时 from=auto 判成 en，ヨイヨっ / すーん
+        实测：一页 11 行混排时 from=auto 判成 en，ヨイヨっ / すーん
         原样返回；单独送同一行则正确识别为 jp 并译出。所以对"含假名却原样返回"
         的行逐行重发一次，让百度重新判语种。
         """

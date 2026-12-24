@@ -127,7 +127,7 @@ def split_translation(joined: str, parts: list[str]) -> list[str]:
         hi = min(len(joined) - remaining_parts, want + max(2, len(joined) // 8))
         cut = None
         # 退化防御：真译可能比气泡组还短（百度实测），want/lo 会越过串尾，
-        # 回扫循环 joined[pos-1] 直接 IndexError（2026-11-14 36 图真译基线实测）。
+        # 回扫循环 joined[pos-1] 会直接 IndexError。
         want = min(want, len(joined))
         lo = min(lo, len(joined))
         for pos in range(want, hi):

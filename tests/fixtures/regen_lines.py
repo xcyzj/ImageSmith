@@ -17,7 +17,7 @@
 
 什么时候该重跑
 --------------
-**只在有意改变合并/对齐/去重行为时**。重跑后请把 diff 贴进 `HY/CURRENT.md` 并说明理由；
+**只在有意改变合并/对齐/去重行为时**。重跑后检查 diff 并说明理由；
 如果只是模型换了（换了 det/rec onnx），也要重跑，因为输入行本身会变。
 """
 from __future__ import annotations
@@ -90,7 +90,7 @@ def build(pid: str, src: Path, pipe) -> dict:
              if boxes is not None and len(boxes) else label_bubbles(img, lines))
 
     # 与 pipeline 一致：**没有气泡框时 labels 全传 -1**（白底连通域只供 bubbles，
-    # 不当"合并许可"）。这一条 2026-11-20 改过，regen 没跟上，导致 30 号基线与
+    # 不当"合并许可"）。regen 曾漏掉这一条，导致 30 号基线与
     # 真实管线差 8 个区（旧基线 10 区、真实 18 区），回归测试等于没覆盖。
     labels = [f[2] for f in found] if boxes else [-1] * len(lines)
     bubbles = [f[0] for f in found]
@@ -118,7 +118,7 @@ def build(pid: str, src: Path, pipe) -> dict:
                 "in_bubble": bool(l.in_bubble),
                 # 行级字号倍数（pipeline 在 OCR 后写的 line_ratio 同口径）：
                 # merge_lines 的"大字行不与正文行合并"闸门要靠它，不存下来
-                # 回归测试就覆盖不到那条逻辑（2026-11-21 补）
+                # 回归测试就覆盖不到那条逻辑
                 "ratio": round(float(l.height) / body, 3),
             }
             for l in lines

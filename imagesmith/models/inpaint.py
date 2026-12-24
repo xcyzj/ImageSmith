@@ -154,7 +154,7 @@ class Eraser:
                      ctd_seg: np.ndarray | None = None) -> tuple[np.ndarray | None, tuple[float, float, np.ndarray, float]]:
         """返回 (擦除掩码, 环形采样统计)。
 
-        2026-11-15 重写、2026-11-17 加工作窗裁剪（性能重构，判定逻辑不变）。
+        工作窗裁剪为性能重构，判定逻辑不变。
         掩码按 erase_mode 两路：
 
         - lama（压图字/透底）：主源 = CTD seg 连通块**逐行归属**（对齐 MMT
@@ -367,7 +367,7 @@ class Eraser:
         # ③ 两路合并：擦除决策已在擦除前用原图一次性预计算（signals.assign →
         # region.erase_mode），这里只照着执行。旧的 ring_*/flat_ok/_cover_score/
         # degraded_flat 判据全部退役（函数保留可回滚）——它们在填色那一刻猜底色，
-        # 方向与用户真值相反（35 号 09/13 判平涂、04/05 判 LaMa），且用的是被
+        # 方向与人工真值相反（35 号 09/13 判平涂、04/05 判 LaMa），且用的是被
         # 前序区域擦过的图。方向反转：默认 LaMa，只有确凿均匀实底才平涂。
         is_bubble = region.bubble is not None or region.bubble_fill >= 0.5
         ring_paper = _ring_is_paper(stats)
@@ -416,10 +416,9 @@ class Eraser:
 
         filled_roi: np.ndarray
         if use_model:
-            # ③：Telea 分支已删除（用户 15:27 明令「不想再看见这个东西」——
-            # 12/15 两个黄色实底气气泡上沿都有它从黑分格线拖出的黑锯齿，
-            # 实底也照拖，无条件有害）。所有模型路由一律 LaMa（生成式重建，
-            # MMT 源码同款：掩码内取生成结果）。
+            # ③：Telea 分支已删除（12/15 两个黄色实底气气泡上沿都有它从黑分格线
+            # 拖出的黑锯齿，实底也照拖，无条件有害）。所有模型路由一律 LaMa
+            # （生成式重建，MMT 源码同款：掩码内取生成结果）。
             model_out = self._inpaint_model(roi, m, cfg)
             filled_roi = model_out if model_out is not None else np.full_like(roi, paper)
         else:
@@ -700,7 +699,7 @@ def _glyph_mask(zone: np.ndarray, prob: np.ndarray, region: Region) -> np.ndarra
     2. 行框边界线把 mask 切开（防跨行连片）；
     3. 每个 CC 按与 region 的重叠率/质心距离归属（≥1e-2 或 dist<0.5×字号，
        面积≥10，CC 小于 region 才收——大 CC 是背景）；
-    4. grabCut（DenseCRF 的内置替代，Hy 台账六轮近似里唯一没试过的）沿颜色
+    4. grabCut（DenseCRF 的内置替代）沿颜色
        边界精修：CC 当初始前景、其余当背景，把描边/光晕/扩散吸进前景；
     5. 0.3×字号膨胀盖描边外沿（MMT 同款）。
     失败/过小回退矩形掩码。
@@ -741,9 +740,9 @@ def _ctd_attributed(img: np.ndarray, ctd_seg: np.ndarray, region: Region) -> np.
     - 漏框行（04#5 第三行 det 漏框）：CC 归属不预裁 zone，漏框行的字像素
       按重叠率/距离归属到 region；
     - 白描边/扩散（28 号鬼影、04 号 IT'S FATE）：grabCut 沿颜色边界把描边、
-      光晕、扩散吸进前景（DenseCRF 的内置替代，Hy 台账六轮近似里唯一没试过）。
+      光晕、扩散吸进前景（DenseCRF 的内置替代）。
 
-    2026-11-15 对齐 MMT 原版语义（09 竖排深底页怒气泡整泡被擦的修复）：
+    对齐 MMT 原版语义（09 竖排深底页怒气泡整泡被擦的修复）：
     - 行字号 = 行框短边（横排=行高、竖排=列宽，同 MMT 四边形短边）。原实现用
       「行高中位数受 region 封顶」，竖排页是字号的 3~4 倍（126~147 vs 40）；
     - CC 逐行归属：重叠率分母 = min(CC 面积, 行框面积)（原为 region 面积，
