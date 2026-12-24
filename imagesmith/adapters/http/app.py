@@ -2,7 +2,7 @@
 
 两个入口，共用同一条内核管线（同一次翻译派生多种出口）：
 
-1. `POST /translate/with-form/image/stream` —— ComicRead / MMT 生态的帧流协议
+1. `POST /translate/with-form/image/stream` —— ComicRead / manga-image-translator 生态的帧流协议
 2. `POST /v1/images/edits` / `GET /v1/models` —— OpenAI Images 协议（伪装的图片 AI）
 
 协议细节只活在这个文件里；内核（core/、models/、layout/）不知道调用者是谁。
@@ -157,7 +157,7 @@ class _QueueFull(Exception):
 class _Gate:
     """并发闸门 + FIFO 排队。
 
-    max_concurrent=1 时行为与 MMT 一致（串行）；核多时可以调大。排队中的任务会
+    max_concurrent=1 时行为与 manga-image-translator 一致（串行）；核多时可以调大。排队中的任务会
     把位置发成状态帧（ST_QUEUE），前端可以显示"队列第 N 位"。
 
     **所有入口都要经过这里**（流式 / 一次性 / OpenAI），否则 `max_concurrent`
@@ -355,7 +355,7 @@ def _stream(job: _Job) -> Iterator[bytes]:
 
 _WEB_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
 
-# MMT 页面约定：ComicRead 从根路径源码里正则抠这个数组来填「翻译服务」下拉。
+# manga-image-translator 页面约定：ComicRead 从根路径源码里正则抠这个数组来填「翻译服务」下拉。
 # 正则要求 `]` 后紧跟逗号，所以这里必须是一行 JS 对象字面量，不能换成 JSON 字段。
 _MMT_SNIPPET = (
     "<script>const mmtCompat = {{ validTranslators: {}, note: \"mmt-compat\" }};</script>"
@@ -363,7 +363,7 @@ _MMT_SNIPPET = (
 
 
 def _root_html(base: Config) -> str:
-    """单页 UI + MMT 兼容数组（只列 available 的翻译器，与网页下拉同口径）。"""
+    """单页 UI + manga-image-translator 兼容数组（只列 available 的翻译器，与网页下拉同口径）。"""
     html = _WEB_INDEX.read_text(encoding="utf-8")
     caps = describe_capabilities(base, version="0.1.0")
     names = [t["id"] for t in caps.get("translators", []) if t.get("available")]
@@ -377,7 +377,7 @@ def create_app(default_cfg: Config | None = None) -> FastAPI:
     app = FastAPI(title="ImageSmith", version="0.1.0")
     base = default_cfg or Config.load()
     # 跨源默认放行任意来源（"*"）：ComicRead 跑在漫画站页面里，跨源是常态，
-    # 收紧成白名单对使用者是纯负担，所以默认值与 MMT 的行为一致。
+    # 收紧成白名单对使用者是纯负担，所以默认值与 manga-image-translator 的行为一致。
     # 想收紧就配 cors_origins="https://a.example,https://b.example"；配空串则完全不注册中间件。
     origins = [o.strip() for o in (base.cors_origins or "").split(",") if o.strip()]
     if origins:
@@ -403,7 +403,7 @@ def create_app(default_cfg: Config | None = None) -> FastAPI:
 
         为什么默认是 HTML：ComicRead 选「Manga Image Translator」时会 GET 根路径，
         用正则从源码里抠 `validTranslators: [...]` 来填「翻译服务」下拉
-        （MMT 的页面约定；见 MangaImageTranslator/index.ts 的 updateMitTranslators）。
+        （manga-image-translator 的页面约定；见 MangaImageTranslator/index.ts 的 updateMitTranslators）。
         只返回 JSON 的话它永远抠不到，菜单恒空。
         """
         accept = request.headers.get("accept", "")
@@ -618,7 +618,7 @@ def _register_translate(app: FastAPI, base: Config, gate: _Gate) -> None:
         return FileResponse(p, media_type="image/png")
 
         # ------------------------------------------------------------------
-    # 1) ComicRead / MMT 帧流
+    # 1) ComicRead / manga-image-translator 帧流
     async def _translate_stream_impl(image: UploadFile, config: str, web: bool):
         try:
             requested_translator(config)
@@ -659,7 +659,7 @@ def _register_translate(app: FastAPI, base: Config, gate: _Gate) -> None:
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
-    # ComicRead / MMT 帧流
+    # ComicRead / manga-image-translator 帧流
     @app.post("/translate/with-form/image/stream")
     async def translate_stream(image: UploadFile = File(...), config: str = Form("{}")):
         return await _translate_stream_impl(image, config, web=False)
@@ -669,7 +669,7 @@ def _register_translate(app: FastAPI, base: Config, gate: _Gate) -> None:
     async def web_translate_stream(image: UploadFile = File(...), config: str = Form("{}")):
         return await _translate_stream_impl(image, config, web=True)
 
-    # 同一份能力的"一次性返回整张图"版本（MMT 也有这个入口）
+    # 同一份能力的"一次性返回整张图"版本（manga-image-translator 也有这个入口）
     @app.post("/translate/with-form/image")
     async def translate_once(image: UploadFile = File(...), config: str = Form("{}")):
         try:

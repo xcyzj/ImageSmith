@@ -1,6 +1,6 @@
 """配置层：请求参数 > 服务端默认 > 内置默认。
 
-字段名尽量与上游 MMT 对齐，方便 ComicRead 直接下发；不认识的键忽略，
+字段名尽量与上游 manga-image-translator 对齐，方便 ComicRead 直接下发；不认识的键忽略，
 不合法的值降级到默认值并告警——**永不因为配置报错**。
 """
 from __future__ import annotations
@@ -140,9 +140,9 @@ class Config:
     # --- 运行 ---
     threads: int = 0                   # 0 = 自动
     verbose: bool = False
-    host: str = "127.0.0.1"            # serve 监听地址：默认只听本机（MMT 同款），要对外必须显式 --host 0.0.0.0
+    host: str = "127.0.0.1"            # serve 监听地址：默认只听本机（manga-image-translator 同款），要对外必须显式 --host 0.0.0.0
     port: int = 8000                   # serve 端口
-    max_concurrent: int = 1            # 同时翻译的页数；默认 1（与 MMT 一致），CPU 核多可调高
+    max_concurrent: int = 1            # 同时翻译的页数；默认 1（与 manga-image-translator 一致），CPU 核多可调高
     max_queue: int = 32                # 排队上限：满了一律 503，防止连发几百张把内存吃光
     cors_origins: str = "*"            # 跨源白名单（逗号分隔）。默认 * = 放行任意来源（ComicRead 开箱可用）；
                                        # 想收紧就填具体 origin，例如 "https://manga.example"；空串 = 不注册 CORS
@@ -161,8 +161,8 @@ class Config:
         known = {f.name for f in fields(cls)}
 
         flat: dict[str, Any] = {}
-        # 1) 声明表驱动的键名解析：自己的字段名优先，其次是 MMT 等别名。
-        #    以前这里手写了一遍 MMT 嵌套映射，与 compat.py 各写一份，容易漂。
+        # 1) 声明表驱动的键名解析：自己的字段名优先，其次是 manga-image-translator 等别名。
+        #    以前这里手写了一遍 manga-image-translator 嵌套映射，与 compat.py 各写一份，容易漂。
         for p in PARAMS:
             for path in p.paths:
                 value = _get_path(raw, path)

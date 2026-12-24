@@ -78,9 +78,9 @@ def _koharu_session() -> ort.InferenceSession | None:
 
 
 # ---------------------------------------------------------------- CTD（m_std 的字排除源）
-# 同一个 ctd.onnx（96MB，SHA256 与 MMT 的 comictextdetector.pt.onnx 完全一致）
+# 同一个 ctd.onnx（96MB，SHA256 与 manga-image-translator 的 comictextdetector.pt.onnx 完全一致）
 # 有两条 CPU 推理路径：
-#   - opencv：cv2.dnn.readNetFromONNX，MMT CPU 用的就是它；
+#   - opencv：cv2.dnn.readNetFromONNX，manga-image-translator CPU 用的就是它；
 #   - ort：ONNX Runtime CPU EP，原实现。
 # 速度差异来自运行时内核选择，不是模型或预处理。默认 auto 依次回退；
 # 显式 ctd_backend=ort/opencv 可一行回滚。
@@ -100,9 +100,9 @@ def _ctd_path() -> Path | None:
 def _ctd_prepare(img: np.ndarray, size: int = 1024):
     """历史预处理：BGR + INTER_AREA + 居中 114 边。
 
-    曾短暂改成 MMT 的 RGB + INTER_LINEAR + 右下补零：同图 mask
-    与 MMT 的 IoU 从 0.78–0.81 提到 1.0，但速度不变，且没有做整页视觉
-    A/B，按“未验证的改动不留在默认路径”回滚。需要 MMT 对齐时再单独验。
+    曾短暂改成 manga-image-translator 的 RGB + INTER_LINEAR + 右下补零：同图 mask
+    与 manga-image-translator 的 IoU 从 0.78–0.81 提到 1.0，但速度不变，且没有做整页视觉
+    A/B，按“未验证的改动不留在默认路径”回滚。需要 manga-image-translator 对齐时再单独验。
     """
     h, w = img.shape[:2]
     r = min(size / h, size / w)
@@ -512,7 +512,7 @@ def _det_cls_for(rect: tuple[int, int, int, int],
 
 # ------------------------------------------------- 原图窗口：排版所需的原文信息
 def _quad_short_side(quad) -> float:
-    """MMT `utils/generic.py:413` 同款：旋转四边形较短边 ≈ 原文字号。"""
+    """manga-image-translator `utils/generic.py:413` 同款：旋转四边形较短边 ≈ 原文字号。"""
     q = np.asarray(quad, np.float32).reshape(-1, 2)
     if len(q) < 4:
         return 0.0

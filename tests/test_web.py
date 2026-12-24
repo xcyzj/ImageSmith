@@ -65,7 +65,7 @@ def test_ui_alias_always_html(client):
 
 
 def test_ui_renders_from_capabilities(client):
-    """控件必须由声明表生成：页面里不再写死任何选项/默认值/MMT 键名，
+    """控件必须由声明表生成：页面里不再写死任何选项/默认值/manga-image-translator 键名，
     否则服务端改默认值、加翻译器时页面又会漂。"""
     body = client.get("/ui").text
     assert "/v1/capabilities" in body

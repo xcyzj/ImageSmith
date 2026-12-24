@@ -46,7 +46,7 @@ class Region:
     sig: dict = field(default_factory=dict)
     # 原图窗口采集（signals.assign，擦除前）：render_page 拿到的是
     # 擦净图，看不到原文，这些是「按原文风格排版」的唯一依据。
-    orig_fs: float = 0.0        # 原文字号：lines[].quad 短边中位数（MMT generic.py:413 同款）
+    orig_fs: float = 0.0        # 原文字号：lines[].quad 短边中位数（manga-image-translator generic.py:413 同款）
     has_outline: bool = False   # 原文有描边（= halo != 0，兼容旧字段）
     halo: int = 0               # 原图描边极性：1=亮描边(白)、-1=暗描边(黑)、0=无
     halo_px: int = 0            # 原图描边测得厚度（px，原图尺度）

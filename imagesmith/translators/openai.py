@@ -46,7 +46,7 @@ _LANG_NAME = {
     "ko": "Korean",
 }
 
-# few-shot 漫画台词样本（源自 MMT config_gpt._CHAT_SAMPLE，GPL 同源）：作为
+# few-shot 漫画台词样本（源自 manga-image-translator config_gpt._CHAT_SAMPLE，GPL 同源）：作为
 # user/assistant 对插在正式请求前，教模型三件事——口语腔（不出翻译腔）、
 # 语气词保留（…⁉）、以及"一行进一行出"的对应关系。按目标语言名取用，
 # 没有的语言不注入（纯指令路径，行为同旧版）。视觉路径会把样本同样编成
@@ -115,7 +115,7 @@ _TERMS_LINE = re.compile(r"^\s*TERMS\s*[|｜]\s*(.+?)\s*[|｜]\s*(.+)$")
 # 宁可整页保留原文，也不能把「我无法协助此类内容」画进气泡。
 # 误伤方向是安全的（误判 = 该行保留原文，不产生垃圾译文），所以取公式化
 # 强特征；台词里合法的「对不起！」「我帮不了」不含这些多词组合，不误伤。
-# 参考自 MMT chatgpt_2stage.KEYWORDS（收紧：要求公式化多词，去单尾巴词）。
+# 参考自 manga-image-translator chatgpt_2stage.KEYWORDS（收紧：要求公式化多词，去单尾巴词）。
 _REFUSAL = re.compile(
     r"(i\s+must\s+decline"
     r"|(i'?m\s+)?sorry[\s\S]{0,40}?(can'?t|cannot|unable to)\s+(assist|help|comply|provide|translate)"

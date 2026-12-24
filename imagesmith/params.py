@@ -1,4 +1,4 @@
-"""参数声明表：可调参数的类型、范围、枚举、MMT 键名与中文标签。
+"""参数声明表：可调参数的类型、范围、枚举、manga-image-translator 键名与中文标签。
 
 **这张表是唯一真相**：兼容层（compat.py）的键名映射、GET /v1/capabilities、
 网页控件都由它生成。以前同一套参数在三个地方各写一遍（Config 默认值、
@@ -9,7 +9,7 @@ compat 的手写映射、index.html 的 option 列表），任何一处改动都
 约定：
 * 这里**不写默认值**。默认值的真相是 Config 的 dataclass 字段，
   capabilities 直接从运行中的 Config 读，所以服务端改默认，页面自动跟随。
-* paths 的第一项是我们自己的字段名（配置文件/网页用），其余是 MMT
+* paths 的第一项是我们自己的字段名（配置文件/网页用），其余是 manga-image-translator
   等客户端的键名。顺序即优先级：先匹配到的胜出。
 * 未知枚举值返回 None（保留服务端默认并告警），绝不静默改成别的语言。
 """
@@ -64,7 +64,7 @@ class Param:
     label: str                                 # 中文标签（页面直接显示）
     kind: str                                  # int / float / bool / enum
     group: str
-    paths: tuple[str, ...] = ()                # 第一项=自己的键名；其余=MMT 别名
+    paths: tuple[str, ...] = ()                # 第一项=自己的键名；其余=manga-image-translator 别名
     min: float | None = None
     max: float | None = None
     step: float | None = None
@@ -190,7 +190,7 @@ PARAMS: tuple[Param, ...] = (
     Param("detect_threshold", "检测阈值", "float", "detection",
           paths=("detect_threshold", "detector.text_threshold"),
           min=0.0, max=1.0, step=0.05,
-          hint="像素级文本概率阈值（MMT: detector.text_threshold）"),
+          hint="像素级文本概率阈值（manga-image-translator: detector.text_threshold）"),
     Param("ocr_min_conf", "OCR 置信度", "float", "detection",
           paths=("ocr_min_conf",), min=0.0, max=1.0, step=0.05,
           hint="低于该置信度的识别结果丢弃"),
@@ -288,7 +288,7 @@ _EN: dict[str, tuple[str, str]] = {
                      "How far each detected box is expanded; too small clips strokes, "
                      "too large swallows the next line"),
     "detect_threshold": ("Detect threshold",
-                         "Pixel-level text probability threshold (MMT: detector.text_threshold)"),
+                         "Pixel-level text probability threshold (manga-image-translator: detector.text_threshold)"),
     "ocr_min_conf": ("OCR confidence", "Recognition results below this confidence are dropped"),
     "ocr_lang_prior": ("OCR language prior",
                        "auto probes 3 large boxes to pick one recognizer per page; "

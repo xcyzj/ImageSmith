@@ -153,7 +153,7 @@ def _group_fg(lines_: list[Region]) -> tuple[int, int, int] | None:
     旧版取"阅读顺序第一行"，被短行劫持过：04 号「IT'S / INEVITABLE.」三行里，
     第一行「IT'S」的框大部分是白描边、采成 (255,255,255)，于是整段按白字渲染；
     而面积最大的「INEVITABLE.」采到的是黑 (0,0,0)，才是真正的字色。
-    MTT 的做法是对所有行取**均值**（`textline_merge/__init__.py:154`），
+    manga-image-translator 的做法是对所有行取**均值**（`textline_merge/__init__.py:154`），
     我们用"最大行"更稳：避免白描边/反锯齿把小样本拉偏。
     """
     best = None
@@ -239,7 +239,7 @@ def _merge_by_geometry(lines: list[Region], labels: list[int], cfg: Config,
             # 大字行不与正文行合并（仅无气泡页），否则拟声字和台词串成一块
             if tight and _big_line(ra) != _big_line(rb):
                 continue
-            # 对齐闸门（MTT 同款）：并排贴住的两块不许并成一段
+            # 对齐闸门（manga-image-translator 同款）：并排贴住的两块不许并成一段
             if not _aligned(ra, rb, tight):
                 continue
             # 稀疏比护栏：拦住"小间隙一环扣一环把半页串起来"的传递链
@@ -437,7 +437,7 @@ def _build_regions(lines: list[Region], buckets: list[list[int]],
 
 
 def _rect_gap(a, b) -> float:
-    """两 rect 的间隙（重叠=0）；MMT `Polygon.distance` 的轴对齐近似。"""
+    """两 rect 的间隙（重叠=0）；manga-image-translator `Polygon.distance` 的轴对齐近似。"""
     dx = max(0, max(a[0], b[0]) - min(a[2], b[2]))
     dy = max(0, max(a[1], b[1]) - min(a[3], b[3]))
     return float(np.hypot(dx, dy))
@@ -446,7 +446,7 @@ def _rect_gap(a, b) -> float:
 def _same_balloon(a: Region, b: Region) -> bool:
     """两个区是否在**同一个气泡**里（③ 修复：跨泡误合闸门）。
 
-    MTT `textline_merge` 只有几何判据，没有气泡概念，所以它天然会把相邻两泡
+    manga-image-translator `textline_merge` 只有几何判据，没有气泡概念，所以它天然会把相邻两泡
     并成一段；我们的 `assign_bubbles` 给了每个区 `bubble`（气球外框）与
     `bubble_label`（白色连通域 id），这才是「同框」的硬证据。
     门槛 0.30 与 `merge_lines` 里 uf3 判定「同一气泡」的口径一致：
@@ -520,13 +520,13 @@ def _bubble_clusters(idxs: list[int], regions: list[Region],
 
 def _mst_union_edges(idxs: list[int], regions: list[Region],
                      short: float) -> list[tuple[int, int]]:
-    """③ 第二阶段：MMT `textline_merge/__init__.py::split_text_region` 的轴对齐简化版。
+    """③ 第二阶段：manga-image-translator `textline_merge/__init__.py::split_text_region` 的轴对齐简化版。
 
     先按合格边建 Kruskal 最小生成树（MST 天然无环，不会像 uf 两两合并那样形成
-    「A-B 近、B-C 近、A-C 远」的传递链），再按 MMT 的距离离群判据检查最大边：
+    「A-B 近、B-C 近、A-C 远」的传递链），再按 manga-image-translator 的距离离群判据检查最大边：
       - `max_d <= mean + 2σ` 或 `max_d <= 1.5×字号`，且 `σ < max(0.3×字号+5, 5)`
         → 全组合并；
-      - 否则切断最大边，对两个连通分量递归（σ=2、γ=0.5 均取自 MMT 源码）。
+      - 否则切断最大边，对两个连通分量递归（σ=2、γ=0.5 均取自 manga-image-translator 源码）。
     「字号」这里用组内行高中位数 `short`。
     """
     n = len(idxs)
@@ -542,7 +542,7 @@ def _mst_union_edges(idxs: list[int], regions: list[Region],
             if _sparse_ratio([a, b]) > _SPARSE_MAX:
                 continue
             d = _rect_gap(a.rect, b.rect)
-            if d <= short * 1.5:                 # MMT case 2: (1+gamma)*font_size
+            if d <= short * 1.5:                 # manga-image-translator case 2: (1+gamma)*font_size
                 cand.append((d, x, y))
     if not cand:
         return []
@@ -907,7 +907,7 @@ def _aligned_spans(a: list[tuple], b: list[tuple], char: float, axis: str,
     `tight=True` 时容差再受“较窄那组跨度”封顶：min(ALIGN_TOL×char,
     ALIGN_WIDTH_CAP×min(span))。`char` 是行高/字高，受检测分辨率影响能差 30%，
     单靠它会把“并排但错开半列”的两块判成对齐（30 号左下：43.5 容差放过
-    31px 错位，而 MTT 日志里这页是分两块）。
+    31px 错位，而 manga-image-translator 日志里这页是分两块）。
 
     **只在整页没有任何气泡证据时启用**（见 `merge_lines` 的 `tight`）：有气泡框
     的页由 label 提供结构证据，几何可以松；完全没有证据时几何必须收紧。
@@ -944,7 +944,7 @@ def _aligned_groups(ga: list, gb: list, tight: bool = False) -> bool:
 
 
 def _aligned(a, b, tight: bool = False) -> bool:
-    """同向两行是否"排在同一列/行上"——MTT `quadrilateral_can_merge_region` 的对齐条件
+    """同向两行是否"排在同一列/行上"——manga-image-translator `quadrilateral_can_merge_region` 的对齐条件
     （`generic.py:674-685`，axis-aligned 分支）：中心、或左右（上下）边缘对齐才合并。
 
     我们原来两两合并只看"间隙够小"，斜着贴在一起的两块也会并（12 号顶部
@@ -978,7 +978,7 @@ def _dedupe_lines(lines_):
     `ME O ⊂ ME OFF MY`、`FEE ⊂ FEET!!!`），拼起来变成重复文本。
     前缀关系是强判据：同一气泡里上下两行正常文本不会互为前缀，所以不会误删。
 
-    MTT 没有这一步：它的 `split_text_region` 只在「距离 > 1.5×字号」处切，
+    manga-image-translator 没有这一步：它的 `split_text_region` 只在「距离 > 1.5×字号」处切，
     重复行距离≈0，属于它认为"最该合并"的情形，同样切不掉。
     """
     keep: list = []
@@ -1080,7 +1080,7 @@ def is_sfx(region: Region) -> bool:
         return False
     # 主信号：文字不在气球框里（直接压在画面上）。用检测器的气球框判断，
     # 而不是"有没有白色连通域"——后者对地板留白也会给一个紧贴文字的框。
-    # 拉丁字母例外（MMT 行为对齐）：拉丁短文本压图照常翻译（MMT 的翻译
+    # 拉丁字母例外（manga-image-translator 行为对齐）：拉丁短文本压图照常翻译（manga-image-translator 的翻译
     # prompt 明确要求把 SFX 翻成目标语拟声词），
     # 拟声词保留只针对日文假名类。
     if not region.in_bubble and not _LATIN_WORD.search(core):

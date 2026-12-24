@@ -1,6 +1,6 @@
 """排版：把译文写回气泡。
 
-首版是"能看"的实现，P1 会移植上游 MMT 的 text_render 算法。已经做了
+首版是"能看"的实现，P1 会移植上游 manga-image-translator 的 text_render 算法。已经做了
 上游两个最关键的决定（不这么做就会翻车）：
 
 1. **排版框用气泡而不是文字框**——否则字号被行框卡死，竖排直接冲出气泡。
@@ -91,7 +91,7 @@ _NO_LINE_START = "、。，．,.!?！？：；;:）)」』】〉》…ー〜～"
 # 竖排标点：横排字形在竖排里会"躺横"、位置也不对（全角「！」的墨迹在格子左侧，
 # 看着像左对齐）。Unicode 有一整套 **Vertical Forms**（U+FE10–FE19 / U+FE30–FE4F），
 # 字形自带到竖排该有的位置（如 ︒ 的墨迹就在格子右上），换过去即可。
-# 表取自 MMT `rendering/text_render.py::CJK_H2V`，只去掉重复项，并把省略号映射到
+# 表取自 manga-image-translator `rendering/text_render.py::CJK_H2V`，只去掉重复项，并把省略号映射到
 # `︙`(U+FE19)——`⋮`(U+22EE) 在思源黑体里没有字形（实测），落到 U+FE19 更保险。
 _H2V = {
     "‥": "︰",
@@ -223,7 +223,7 @@ def _wrap_horizontal(draw, text: str, font, maxw: float) -> list[str]:
 def _wrap_widths(draw, text: str, font, widths: list[float], default: float) -> list[str]:
     """按「逐行可用宽度」换行：第 i 行的上限 = widths[i]，超出列表用 default。
 
-    这是 MTT `text_render_eng.py::layout_lines_aligncenter` 的思路（行宽由气泡
+    这是 manga-image-translator `text_render_eng.py::layout_lines_aligncenter` 的思路（行宽由气泡
     在该行的实际宽度长出来，不是固定框宽）。用 `_wrap_shaped` 驱动时，
     靠近弧顶的行短、中段的行长，同样的面积能塞下更大的字。
     """
@@ -273,7 +273,7 @@ def _block_top(region, box, block_h: float) -> float:
 
 def _wrap_shaped(draw, text: str, font, box, shape_mask, lh: float,
                  region=None, rounds: int = 3) -> list[str] | None:
-    """形状驱动换行（MTT 第一层）：每行的宽度上限 = 气泡在该行那一带的可用段。
+    """形状驱动换行（manga-image-translator 第一层）：每行的宽度上限 = 气泡在该行那一带的可用段。
 
     迭代三次：先按框宽断行 → 量出每行所在带的段宽 → 用段宽重排 → 再量。
     行数变化会带动块高与带位置，所以要重来；三次内基本稳定（行数一次就收敛）。
@@ -333,7 +333,7 @@ def _fits(draw, text: str, size: int, maxw: float, maxh: float, vertical: bool, 
         return (len(cols) * step + sw <= maxw
                 and all(len(c) * step + sw <= maxh for c in cols))
     if use_shaped and shape_mask is not None and box is not None:
-        # 形状驱动换行（MTT 第一层）：每行宽度上限取气泡在该行的段宽，
+        # 形状驱动换行（manga-image-translator 第一层）：每行宽度上限取气泡在该行的段宽，
         # 而不是整块共用一个框宽——椭圆中段的行能写满、弧顶的行自动变短。
         lines = _wrap_shaped(draw, text, font, box, shape_mask, size * spacing, region=region)
         if lines is None:
@@ -480,7 +480,7 @@ def _safe_box(region, holes=None, shape_mask=None) -> tuple[float, float, float,
 
     有 Koharu 实例 mask（region.bubble_mask，signals.assign 已挂上）
     时改用 **mask 在气泡框内的实际外接矩形** 代替 0.70 系数的保守内接框。
-    依据：MMT `rendering/__init__.py::resize_regions_to_font_size` 是让文字块
+    依据：manga-image-translator `rendering/__init__.py::resize_regions_to_font_size` 是让文字块
     适配原区域形状，而我们此前一律按最保守的内接矩形缩字。边界来自 mask 本身，
     不引入任何新倍率；mask 缺失/过小则原路径不变（保证回归）。
     """
@@ -517,7 +517,7 @@ def _safe_box(region, holes=None, shape_mask=None) -> tuple[float, float, float,
                     # **宽的那一段**里。直接用 mask 外接框会让块顶到椭圆弧顶，
                     # 而字号按"每一行都要塞进它那一带"来算 → 最窄的弧顶带
                     # 决定整泡字号（18 区0 实测 21px 起不来）。
-                    # MTT 正好相反：字号只看原文/译文长度，形状只在
+                    # manga-image-translator 正好相反：字号只看原文/译文长度，形状只在
                     # `layout_lines_aligncenter` 里判行端点（`rendering/` 264-410、
                     # `text_render_eng.py:158`）—— 形状不参与字号。
                     # 系数取 mask **自身在 bbox 内的紧凑度**：矩形泡 ≈1.00 → 不动；
@@ -622,7 +622,7 @@ def _fill_small_gaps(ok: np.ndarray, max_gap: int = 2) -> np.ndarray:
 def _shape_span(mask, y0, y1, x0, x1, vertical=False, fallback=None):
     """行/列带内 mask 的最长连续可用段 [a, b)（横排给 x，竖排给 y）。
 
-    简化自 MMT `rendering/text_render_eng.py::layout_lines_aligncenter`：
+    简化自 manga-image-translator `rendering/text_render_eng.py::layout_lines_aligncenter`：
     它用 `cv2.moments(mask)` 求气泡形心、逐行试探 mask 空白来定每行位置。
     这里返回「该带内多数像素属于气泡」的最长连续段**区间**，让每一行/列
     只在形状内分散并 clamp；椭圆/爆炸泡上下端与四角收窄，按整个外接矩形
@@ -661,7 +661,7 @@ def _shape_span(mask, y0, y1, x0, x1, vertical=False, fallback=None):
 
 
 # 描边策略：判定只看**擦除后的底图**，颜色只看字色。
-# MTT 是"描边色=该区平均底色"（`textblock.py:326` 每区一个平均色），透明泡后面是
+# manga-image-translator 是"描边色=该区平均底色"（`textblock.py:326` 每区一个平均色），透明泡后面是
 # 画面，平均出来是脏中间色 → 局部对不上的灰糊边。这里改成：
 #   背后有画面（erase_mode=lama）或字与底对比不足 → 描边；颜色取**与字色相反**的黑/白，
 #   不去猜底色。平坦白泡/灰框既不满足条件 → 不描。
@@ -747,7 +747,7 @@ def _grow_candidates(gray, box, others, page_w: int, page_h: int,
                      gap: int = 4, fracs=(0.10, 0.20, 0.32)) -> list[tuple]:
     """把排版框按比例向外长，返回**可用的**候选框（从小到大）。
 
-    MTT 第二层的简化版（`rendering/__init__.py::resize_regions_to_font_size`：
+    manga-image-translator 第二层的简化版（`rendering/__init__.py::resize_regions_to_font_size`：
     单轴扩张 + 最终 scale 封顶 + 允许越出检测框）。我们比它多两道闸：
     ① 不许压别的文字区（含 gap）；② 新增的边带必须是浅色空白（`_strip_blank`）。
     """
@@ -871,11 +871,11 @@ def _plan_sizes(page: Page, cfg: Config, draw, gray: np.ndarray) -> tuple[list, 
 
 def _grow_small(items: list, page: Page, cfg: Config, draw, gray: np.ndarray,
                 page_w: int, page_h: int, median: int) -> list:
-    """第二层（MTT）：字号被框压得太小的，把框往空白处长一档再重算。
+    """第二层（manga-image-translator）：字号被框压得太小的，把框往空白处长一档再重算。
 
     只在“明显偏小”时才试（占全部区的一成左右），避免每页多跑几十次二分。
     """
-    # 第二层（MTT）：字号被框压得太小的，试着把框往空白处长一档再重算。
+    # 第二层（manga-image-translator）：字号被框压得太小的，试着把框往空白处长一档再重算。
     # 只在"明显偏小"时才试（占全部区的一成左右），避免每页多跑几十次二分。
     small = max(int(cfg.font_size_readable) + 1, int(median * 0.72))
     others = []

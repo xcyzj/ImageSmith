@@ -5,7 +5,7 @@
 * imagesmith/adapters/compat.py —— 客户端发来的枚举值是否认识（未知 → 400）
 * imagesmith/translators/base.py —— 按 id 造出真正的翻译器
 
-凭据沿用 MMT 的环境变量名（BAIDU_APP_ID / OPENAI_API_KEY …），
+凭据沿用 manga-image-translator 的环境变量名（BAIDU_APP_ID / OPENAI_API_KEY …），
 同时兼容我们自己的 IMAGESMITH_ 前缀，便于老部署直接迁移。
 """
 from __future__ import annotations

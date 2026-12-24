@@ -45,7 +45,7 @@ _ALIYUN_NOT_OPEN = {"10009", "10010"}
 _ALIYUN_REST_PATH = "/api/translate/web/general"
 
 # 目标语言统一成内部写法，再由各厂商自己的表翻成对方要的码。
-# 键覆盖 MMT 的枚举（CHS/CHT/JPN/ENG/KOR）和 BCP-47（zh-CN/zh-TW）。
+# 键覆盖 manga-image-translator 的枚举（CHS/CHT/JPN/ENG/KOR）和 BCP-47（zh-CN/zh-TW）。
 _CANON = {
     "zh": "zh", "chs": "zh", "zh-cn": "zh", "zh-hans": "zh", "chinese": "zh",
     "zh-tw": "zh-TW", "cht": "zh-TW", "zh-hk": "zh-TW", "zh-hant": "zh-TW",
@@ -321,9 +321,9 @@ class MicrosoftTranslator(CloudTranslator):
 
 
 class PapagoTranslator(CloudTranslator):
-    """Papago 网页接口（MMT 同款）。
+    """Papago 网页接口（manga-image-translator 同款）。
 
-    官方 Papago NMT API 已停止服务，MMT 改用 papago.naver.com
+    官方 Papago NMT API 已停止服务，manga-image-translator 改用 papago.naver.com
     的网页接口：先从首页 main*.js 里读出版本号，再用 HMAC-MD5 生成
     `Authorization: PPG <guid>:<token>`。这是非官方、无契约的接口，随时可能失效，
     所以默认关闭（registry 里的 `flag_env` 要求显式 IMAGESMITH_ENABLE_PAPAGO=1）。

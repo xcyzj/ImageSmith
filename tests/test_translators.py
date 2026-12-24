@@ -98,7 +98,7 @@ def test_legacy_imagsmith_baidu_names_are_gone(monkeypatch):
 def test_availability_reads_mmt_env_names(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     assert registry.available(registry.BY_ID["chatgpt"])[0]
-    # 百度要两个：MMT 名字优先
+    # 百度要两个：manga-image-translator 名字优先
     monkeypatch.setenv("BAIDU_APP_ID", "app")
     ok, reason, _ = registry.available(registry.BY_ID["baidu"])
     assert not ok and "BAIDU_SECRET_KEY" in reason

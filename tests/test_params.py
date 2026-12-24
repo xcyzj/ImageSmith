@@ -3,7 +3,7 @@
 这组测试防的就是"三份真相各写一遍然后漂移"：
 * 表的键集合必须与 Config 的字段集合完全一致（新增字段忘了登记直接失败）；
 * 表里的最小/最大值必须能装下 Config 的默认值，枚举默认值必须在选项里；
-* 每个 MMT 路径必须真的能映射回对应字段（表↔compat 一致）。
+* 每个 manga-image-translator 路径必须真的能映射回对应字段（表↔compat 一致）。
 """
 from __future__ import annotations
 

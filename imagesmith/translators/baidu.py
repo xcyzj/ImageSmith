@@ -4,8 +4,8 @@ POST https://fanyi-api.baidu.com/ait/api/aiTextTranslate
 Header: Authorization: Bearer <API_KEY>
 Body: {appid, from, to, q}   — q 里用 \n 分隔多行，一次请求带整页上下文
 
-凭据从环境变量读取，不写进仓库（MMT 的名字优先，我们自己的前缀兼容）：
-    BAIDU_APP_ID / BAIDU_SECRET_KEY（沿用 MMT 的变量名）
+凭据从环境变量读取，不写进仓库（manga-image-translator 的名字优先，我们自己的前缀兼容）：
+    BAIDU_APP_ID / BAIDU_SECRET_KEY（沿用 manga-image-translator 的变量名）
 
 两个实测坑（都踩过）：
 1. 一次送 15 行时百度可能把若干行合并/拆开返回，行号会整体错位，所以数量不符
@@ -31,7 +31,7 @@ _KANA = re.compile(r"[\u3040-\u30ff]")
 log = logging.getLogger("imagesmith.translate.baidu")
 
 _ENDPOINT = "https://fanyi-api.baidu.com/ait/api/aiTextTranslate"
-# ComicRead 下发的是 MMT 的语言枚举（CHS/CHT/JPN/ENG…），百度只认 jp/en/zh；
+# ComicRead 下发的是 manga-image-translator 的语言枚举（CHS/CHT/JPN/ENG…），百度只认 jp/en/zh；
 # 不做这层映射会直接返回 58001「语言方向不支持」，整页静默保留原文。
 _LANG = {
     "jp": "jp", "ja": "jp", "jpn": "jp", "japanese": "jp",

@@ -641,7 +641,7 @@ class Pipeline:
             # 切回是按原文长度比例猜的：真译比原文短、或切口落在半句中间时，某一块
             # 会得到空串/纯标点，被 is_meaningful 拒掉。没有这一步的话，"猜错切口"
             # 就等于"整块漏翻"，而且只表现为那块保留原文，看不出是切分的问题。
-            # （MTT 不需要这一步：它一个区一条文本，从不切回。）
+            # （manga-image-translator 不需要这一步：它一个区一条文本，从不切回。）
             if any(not (r.target_text or "").strip() for r in g):
                 singles = self.translator.translate(
                     [r.source_text for r in g], cfg.source_lang, cfg.target_lang, ctx

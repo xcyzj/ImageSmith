@@ -39,7 +39,7 @@ def default_inpaint_dir() -> Path:
 def _grow_anchored(lab: np.ndarray, seed: np.ndarray, iters: int, thresh: float) -> np.ndarray:
     """锚定区域生长：前景只向「与已有前景中位色相近」的像素生长。
 
-    MMT 用 DenseCRF（unary 锚定输入掩码 + 双边核，位移有界）实现同目的；
+    manga-image-translator 用 DenseCRF（unary 锚定输入掩码 + 双边核，位移有界）实现同目的；
     pydensecrf 在 Windows 上装不上，这里用有界生长做低保真替代：
     每轮只外扩 1px、颜色门（描边/光晕与字同色→吸进；画面纹理色异→挡住）、
     轮数有界——物理上跑不远。参考色每轮小幅跟随（0.7/0.3），防止初始中位色
@@ -157,7 +157,7 @@ class Eraser:
         工作窗裁剪为性能重构，判定逻辑不变。
         掩码按 erase_mode 两路：
 
-        - lama（压图字/透底）：主源 = CTD seg 连通块**逐行归属**（对齐 MMT
+        - lama（压图字/透底）：主源 = CTD seg 连通块**逐行归属**（对齐 manga-image-translator
           complete_mask：重叠率 = 交面积/min(CC,行面积)，argmax 选行；CC 面积
           ≥ 4×region 面积的巨块只收行邻域）∪ det 概率核，再**锚定生长**吸
           描边/光晕，0.3×字号膨胀收尾。
@@ -418,7 +418,7 @@ class Eraser:
         if use_model:
             # ③：Telea 分支已删除（12/15 两个黄色实底气气泡上沿都有它从黑分格线
             # 拖出的黑锯齿，实底也照拖，无条件有害）。所有模型路由一律 LaMa
-            # （生成式重建，MMT 源码同款：掩码内取生成结果）。
+            # （生成式重建，manga-image-translator 源码同款：掩码内取生成结果）。
             model_out = self._inpaint_model(roi, m, cfg)
             filled_roi = model_out if model_out is not None else np.full_like(roi, paper)
         else:
@@ -540,7 +540,7 @@ class Eraser:
 
     def _run_model(self, sess, im: np.ndarray, mk: np.ndarray) -> np.ndarray:
         mf = (mk > 0).astype(np.float32)[None, None]
-        # 掩码区必须先清零再喂模型（对齐 MMT inpainting_lama_mpe.py:92 的
+        # 掩码区必须先清零再喂模型（对齐 manga-image-translator inpainting_lama_mpe.py:92 的
         # `img_torch *= (1 - mask_torch)`）。不清零时模型能直接看到原文像素，
         # 于是"照抄"甚至"按周围笔画补全"出文字——LaMa 会把英文原文重绘回
         # 原处、把白衬衫上的小字脑补成粉色团，根因都是这个输入泄漏。
@@ -687,13 +687,13 @@ def _stroke_px(mask: np.ndarray) -> float:
 
 
 def _glyph_mask(zone: np.ndarray, prob: np.ndarray, region: Region) -> np.ndarray | None:
-    """擦除掩码 = det 核（行高膨胀，原口径）+ [lama 区] MMT 式 CTD CC 归属与 grabCut 精修。
+    """擦除掩码 = det 核（行高膨胀，原口径）+ [lama 区] manga-image-translator 式 CTD CC 归属与 grabCut 精修。
 
     det 核部分：DBNet 概率图是收缩核（prob>0.4 只盖行高中段），按行高 0.25
     膨胀补回字形全高，逐行处理防漫到行间。
 
     CTD 部分（仅 erase_mode=lama 的区，平涂区不需要——扩掩码会让单色压过
-    同色系边界）移植 MMT `mask_refinement/text_mask_utils.py::complete_mask`：
+    同色系边界）移植 manga-image-translator `mask_refinement/text_mask_utils.py::complete_mask`：
     1. CTD seg 的连通块**不预裁 zone**——漏框行（04#5 第三行 det 漏框）的
        字像素靠 CC 归属捞回；
     2. 行框边界线把 mask 切开（防跨行连片）；
@@ -701,7 +701,7 @@ def _glyph_mask(zone: np.ndarray, prob: np.ndarray, region: Region) -> np.ndarra
        面积≥10，CC 小于 region 才收——大 CC 是背景）；
     4. grabCut（DenseCRF 的内置替代）沿颜色
        边界精修：CC 当初始前景、其余当背景，把描边/光晕/扩散吸进前景；
-    5. 0.3×字号膨胀盖描边外沿（MMT 同款）。
+    5. 0.3×字号膨胀盖描边外沿（manga-image-translator 同款）。
     失败/过小回退矩形掩码。
     """
     h, w = zone.shape[:2]
@@ -716,7 +716,7 @@ def _glyph_mask(zone: np.ndarray, prob: np.ndarray, region: Region) -> np.ndarra
         cv2.fillPoly(sub, [r.quad.astype(np.int32)], 255)
         g = ((prob > 0.4) & (sub > 0)).astype(np.uint8) * 255
         # 0.25 = 补回 DBNet 核收缩的字形全高。字号 = 行框短边（横排=行高、
-        # 竖排=列宽，同 MMT 四边形短边与 _ctd_attributed 口径）——仅 lama 区
+        # 竖排=列宽，同 manga-image-translator 四边形短边与 _ctd_attributed 口径）——仅 lama 区
         # （压在画面上，掩码必须贴字形免得 LaMa 凭空发明）。flat 区保持旧口径
         # 行框高：平涂色=均匀底色，掩码大毫发无损，贴字反而留 AA 边成残影
         # （竖排列：核 9px → 满页字残影；实心条带反而干净）。
@@ -734,7 +734,7 @@ def _glyph_mask(zone: np.ndarray, prob: np.ndarray, region: Region) -> np.ndarra
 
 
 def _ctd_attributed(img: np.ndarray, ctd_seg: np.ndarray, region: Region) -> np.ndarray | None:
-    """③ MMT complete_mask 移植（lama 区专用）：CTD seg 连通块逐行归属 + grabCut 颜色精修。
+    """③ manga-image-translator complete_mask 移植（lama 区专用）：CTD seg 连通块逐行归属 + grabCut 颜色精修。
 
     治两类 det_prob/矩形掩码盖不住的场景：
     - 漏框行（04#5 第三行 det 漏框）：CC 归属不预裁 zone，漏框行的字像素
@@ -742,27 +742,27 @@ def _ctd_attributed(img: np.ndarray, ctd_seg: np.ndarray, region: Region) -> np.
     - 白描边/扩散（28 号鬼影、04 号 IT'S FATE）：grabCut 沿颜色边界把描边、
       光晕、扩散吸进前景（DenseCRF 的内置替代）。
 
-    对齐 MMT 原版语义（09 竖排深底页怒气泡整泡被擦的修复）：
-    - 行字号 = 行框短边（横排=行高、竖排=列宽，同 MMT 四边形短边）。原实现用
+    对齐 manga-image-translator 原版语义（09 竖排深底页怒气泡整泡被擦的修复）：
+    - 行字号 = 行框短边（横排=行高、竖排=列宽，同 manga-image-translator 四边形短边）。原实现用
       「行高中位数受 region 封顶」，竖排页是字号的 3~4 倍（126~147 vs 40）；
     - CC 逐行归属：重叠率分母 = min(CC 面积, 行框面积)（原为 region 面积，
       region 大 → 小重叠也算高比率）；
     - 距离门 = 1.0×min(字号, CC 短边)，仅作重叠率 ≤1e-2 的 fallback。原为
-      dist < text_size（竖排页松 6~8 倍，邻泡白字划给本区喂泛洪）；曾试 MMT
+      dist < text_size（竖排页松 6~8 倍，邻泡白字划给本区喂泛洪）；曾试 manga-image-translator
       的 0.5×，漏框行（距行框 18~35px）被拒→残影，1.0×
       恰好隔开救援（≤35px）与邻泡（≥58px）；
-    - 膨胀 text_size = 该行已归属 CC 并集 bbox 短边 ∩ 字号（MMT 同款），
+    - 膨胀 text_size = 该行已归属 CC 并集 bbox 短边 ∩ 字号（manga-image-translator 同款），
       0.3× 核从 38~43px 回到 ~13px——密集竖排不再被膨胀糊成实心
       （09#1 grabCut 其实收缩到 0.54×，仍被旧核膨胀成 7.3 万实心块）；
-    - grabCut 逐行小窗口（并集 bbox 外扩 0.1×text_size，MMT 同款）替代整
+    - grabCut 逐行小窗口（并集 bbox 外扩 0.1×text_size，manga-image-translator 同款）替代整
       region 大窗口：09#0/#5 的泛洪（refined 4.7×/7.5× 于种子）发生在
       「窗口混入邻泡 + 深底 FGD/BGD 色模重叠 → 整窗翻 FGD」；
     - 泛洪护栏：精修结果 > 2.5×归属种子 或 > 窗口一半 → 弃精修退种子。
-      好案例 ≤1.22、泛洪 ≥4.69，阈值干净分开。MMT 的 DenseCRF 有 unary
+      好案例 ≤1.22、泛洪 ≥4.69，阈值干净分开。manga-image-translator 的 DenseCRF 有 unary
       锚定跑不远（双核最大位移 ~23px），grabCut 没锚，必须有这条。
-    与 MMT 的两处有意偏差：CC 面积门仍对 region（行级门会拒掉整行的漏框行
+    与 manga-image-translator 的两处有意偏差：CC 面积门仍对 region（行级门会拒掉整行的漏框行
     CC，04#5 救援依赖这条）；距离 fallback 量到最近行而非 argmax 行（零重叠
-    CC 的 argmax 无意义，MMT 全零时 argmax 落在第一行反而是缺陷）。
+    CC 的 argmax 无意义，manga-image-translator 全零时 argmax 落在第一行反而是缺陷）。
     """
     if img is None or ctd_seg is None:
         return None
@@ -807,7 +807,7 @@ def _ctd_attributed(img: np.ndarray, ctd_seg: np.ndarray, region: Region) -> np.
         # 距离门 = 一个字号（≈行框短边）。分隔度：04 真值页
         # 漏框行/白描边 CC 距最近行框 18~35px（IT'S FATE 第三行 18/21/19、
         # TO YOUR 行 19/20/21），09 邻泡白字 CC ≥58px——1.0× 把两边分开。
-        # 0.5×（MMT 原版）曾把救援拒掉→残影；MMT 敢用 0.5 是因为它的底掩码
+        # 0.5×（manga-image-translator 原版）曾把救援拒掉→残影；manga-image-translator 敢用 0.5 是因为它的底掩码
         # 本身就是全覆盖的 CTD textmask，complete_mask 只做精修，我们的救援
         # 职责（det 漏框行进掩码）更重。
         if best_ratio <= 0.01 and nearest_dist >= unit:
@@ -834,7 +834,7 @@ def _ctd_attributed(img: np.ndarray, ctd_seg: np.ndarray, region: Region) -> np.
         ys1 = max(stats[l, cv2.CC_STAT_TOP] + stats[l, cv2.CC_STAT_HEIGHT] for l in labs)
         font = line_fonts[li]
         text_size = max(10, min(xs1 - xs0, ys1 - ys0, font))
-        # MMT：精修窗口 = 归属 CC 并集 bbox 外扩 0.1×text_size
+        # manga-image-translator：精修窗口 = 归属 CC 并集 bbox 外扩 0.1×text_size
         ex = max(2, int(round(text_size * 0.1)))
         X0, Y0 = max(0, xs0 - ex), max(0, ys0 - ex)
         X1, Y1 = min(w, xs1 + ex), min(h, ys1 + ex)

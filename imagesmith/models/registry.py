@@ -1,6 +1,6 @@
 """模型注册表：key -> 实现，且**永不因为 key 不认识而报错**。
 
-上游 MMT 的 OCR 有 32px / 48px / 48px_ctc / mocr 四个 key，我们首期只有一个
+上游 manga-image-translator 的 OCR 有 32px / 48px / 48px_ctc / mocr 四个 key，我们首期只有一个
 ppocr-v6；其余 key 全部别名映射过来，未知 key 降级到默认并告警。
 """
 from __future__ import annotations

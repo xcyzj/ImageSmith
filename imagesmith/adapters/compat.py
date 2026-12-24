@@ -1,4 +1,4 @@
-"""把 MMT / 其他客户端的配置 JSON 翻译成 ImageSmith 的 Config。
+"""把 manga-image-translator / 其他客户端的配置 JSON 翻译成 ImageSmith 的 Config。
 
 原则：**宽容解析**——认识的字段就映射，不认识的一律忽略并告警，
 绝不因为某个枚举值不认识就返回 4xx/5xx。这正是 hgmzhn/manga-translator-ui
@@ -40,7 +40,7 @@ def _get_path(d: Any, path: str):
 # 教训：box_threshold 曾被映射到一个不存在的字段，一整轮阈值对比全跑在同一组
 # 参数上，客户端却以为设置生效了。宁可多列一张表，也不要静默。
 _IGNORED = {
-    "kernel_size": "MMT 的掩码膨胀核；我们用 mask_dilation 并按其自身尺度封顶",
+    "kernel_size": "manga-image-translator 的掩码膨胀核；我们用 mask_dilation 并按其自身尺度封顶",
     "detector.detector": "只有 ppocr-v6 一个检测器，任何名字都映射到它",
     "ocr": "只有 ppocr-v6 一个识别器，任何名字都用它",
     "ocr.ocr": "只有 ppocr-v6 一个识别器，任何名字都用它",
@@ -126,7 +126,7 @@ def requested_translator(raw: str | dict | None) -> str | None:
     data = _as_dict(raw)
     for path in BY_KEY["translator"].paths:
         value = _get_path(data, path)
-        # "translator" 这一层在 MMT 里既可能是字符串也可能是对象 {"translator": ...}
+        # "translator" 这一层在 manga-image-translator 里既可能是字符串也可能是对象 {"translator": ...}
         if value is None or isinstance(value, (dict, list)):
             continue
         canon = registry.canonical(value)
