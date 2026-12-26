@@ -39,6 +39,28 @@ def _rect_hit(a, b) -> bool:
     return ix > 0 and iy > 0
 
 
+def _mask_info(mask):
+    """掩码的 bool 包围盒与像素数，用于重叠判断的预筛。空掩码返回 None。"""
+    x, y, w, h = cv2.boundingRect(mask)
+    if w <= 0 or h <= 0:
+        return None
+    crop = mask[y:y + h, x:x + w] > 0
+    return (x, y, x + w, y + h, crop, int(np.count_nonzero(crop)))
+
+
+def _mask_intersects(a, b) -> int:
+    """两个掩码的相交像素数：先比包围盒，只在交集窗口内求与，不扫整页。"""
+    ix0 = max(a[0], b[0])
+    iy0 = max(a[1], b[1])
+    ix1 = min(a[2], b[2])
+    iy1 = min(a[3], b[3])
+    if ix0 >= ix1 or iy0 >= iy1:
+        return 0
+    pa = a[4][iy0 - a[1]:iy1 - a[1], ix0 - a[0]:ix1 - a[0]]
+    pb = b[4][iy0 - b[1]:iy1 - b[1], ix0 - b[0]:ix1 - b[0]]
+    return int(np.count_nonzero(pa & pb))
+
+
 def _restore_orig(cur, orig, eraser, regions, cfg, prob=None, ctd_seg=None, union=None):
     """把"提前擦了但没译出来"的区恢复成原图像素。
 
@@ -385,20 +407,26 @@ class Pipeline:
                                                  ctd_seg=ctd_seg)
                 if m is not None:
                     pre[id(r)] = (m, st)
-            # 键本来就是 id(region)，别再套一层 id()（否则"排除自己"失效，
-            # 每个区都和自己相交 → 全部 late，白白多算一倍掩码）。
-            boxs = [(k, v[0]) for k, v in pre.items()]
+            # 包围盒预筛 + 只在交集窗口求与：旧实现对每对区都做整页 `own & (om > 0)`
+            # 求和，22 区的页面要 1.6s，而真正包围盒相交的只有几对。结果完全等价。
+            infos = {k: _mask_info(v[0]) for k, v in pre.items()}
+            boxs = [(k, info) for k, info in infos.items() if info is not None]
             for r in doing:
-                if id(r) not in pre:
+                rid = id(r)
+                if rid not in pre:
                     late.append(r)
                     continue
-                own = pre[id(r)][0] > 0
+                info = infos.get(rid)
+                if info is None:
+                    # 空掩码跟谁都交不上，交不出重叠 → early（与旧实现 inter=0 一致）
+                    early.append(r)
+                    continue
+                limit = max(MASK_OVERLAP_PX, int(MASK_OVERLAP_RATIO * info[5]))
                 hit = False
-                for oid, om in boxs:
-                    if oid == id(r):
+                for oid, oinfo in boxs:
+                    if oid == rid:
                         continue
-                    inter = int((own & (om > 0)).sum())
-                    if inter > max(50, int(0.02 * own.sum())):
+                    if _mask_intersects(info, oinfo) > limit:
                         hit = True
                         break
                 (late if hit else early).append(r)
