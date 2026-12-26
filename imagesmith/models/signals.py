@@ -417,15 +417,21 @@ def _inner_stats(img: np.ndarray, gray: np.ndarray, mask: np.ndarray,
     """
     # 窗口化：先裁到 mask 包围盒（外扩 2×erode 保证腐蚀边界不受裁剪影响），
     # 原来整页 erode + 整页布尔运算，15 号 338ms → 138ms。
-    mx, my, mw, mh = cv2.boundingRect((mask > 0).astype(np.uint8))
+    # 整页 `mask > 0` 转换与 sum 各一次也去掉：bool 掩码直接 view 成 uint8 找
+    # 包围盒，n_total 只在包围盒内 count_nonzero（与整页计数逐位一致）。
+    mb = mask if mask.dtype == bool else (mask > 0)
+    mb_u8 = mb.view(np.uint8) if mb.flags.c_contiguous else mb.astype(np.uint8)
+    mx, my, mw, mh = cv2.boundingRect(mb_u8)
+    if mw <= 0 or mh <= 0:
+        return 0.0, -1.0, 0, 0, 0.0
     pad = 2 * erode
     y0, y1 = max(0, my - pad), min(mask.shape[0], my + mh + pad)
     x0, x1 = max(0, mx - pad), min(mask.shape[1], mx + mw + pad)
-    sub = mask[y0:y1, x0:x1].astype(np.uint8)
+    sub = mb[y0:y1, x0:x1].astype(np.uint8)
     core = cv2.erode(sub, np.ones((erode, erode), np.uint8)) > 0
     inner = core & ~excl[y0:y1, x0:x1]
     n_inner = int(inner.sum())
-    n_total = int((mask > 0).sum())
+    n_total = int(np.count_nonzero(mb[my:my + mh, mx:mx + mw]))
     if n_inner < 40:
         return 0.0, -1.0, n_inner, n_total, 0.0
     vals = gray[y0:y1, x0:x1][inner]
@@ -643,6 +649,7 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
                 time.perf_counter() - t_kd)
 
     inst_ids: dict[int, int] = {}
+    inner_cache: dict[tuple[int, int], tuple] = {}
     for r in regions:
         # ① 原图窗口：擦除后这些信息就没了，必须在这一刻挂到 Region 上。
         r.orig_fs = _orig_font_size(r)
@@ -688,9 +695,18 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
                 diff = np.abs(img.astype(np.int16) - np.array(r.bg_color, np.int16)).sum(axis=2)
                 rexcl = excl | ((diff > 90) & (mask > 0))
             # 返回 (bright, m_std, n_inner, n_total, dark)：统计在窗口内完成，
-            # 不再把整页 inner 掩码交给调用方二次索引。
-            bright, m_std, n_inner, n_total, dark = _inner_stats(img, gray, mask, rexcl,
-                                                                erode=erode)
+            # 不再把整页 inner 掩码交给调用方二次索引。同一气泡 mask 被多个区
+            # 共享且 erode 相同时复用结果（cd_excl 实验分支除外）。
+            if cd_excl:
+                bright, m_std, n_inner, n_total, dark = _inner_stats(
+                    img, gray, mask, rexcl, erode=erode)
+            else:
+                key = (id(mask), erode)
+                got = inner_cache.get(key)
+                if got is None:
+                    got = _inner_stats(img, gray, mask, rexcl, erode=erode)
+                    inner_cache[key] = got
+                bright, m_std, n_inner, n_total, dark = got
         interior_clean = (has_mask and 0.0 <= m_std < M_STD_THRESHOLD
                           and _interior_clean(n_inner, n_total, bright, dark))
         r.sig = {"has_mask": has_mask, "m_std": round(m_std, 1), "det_cls": det_cls,

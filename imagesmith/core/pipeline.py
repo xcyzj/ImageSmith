@@ -61,7 +61,7 @@ def _mask_intersects(a, b) -> int:
     return int(np.count_nonzero(pa & pb))
 
 
-def _restore_orig(cur, orig, eraser, regions, cfg, prob=None, ctd_seg=None, union=None):
+def _restore_orig(cur, orig, eraser, regions, cfg, prob=None, ctd_seg=None, union=None, masks=None):
     """把"提前擦了但没译出来"的区恢复成原图像素。
 
     掩码重叠保护：只恢复 `own & ~(union & ~own)` —— 落在其它区掩码里的部分保持擦除
@@ -76,7 +76,8 @@ def _restore_orig(cur, orig, eraser, regions, cfg, prob=None, ctd_seg=None, unio
     rad = max(1, int(round(3 * sigma)) + 1)
     k = np.ones((2 * rad + 1, 2 * rad + 1), np.uint8)
     for r in regions:
-        m, _ = eraser._region_mask(orig, r, cfg, prob, ctd_seg)
+        pre = masks.get(id(r)) if masks else None
+        m = pre[0] if pre is not None else eraser._region_mask(orig, r, cfg, prob, ctd_seg)[0]
         if m is None:
             continue
         own = cv2.dilate((m > 0).astype(np.uint8), k) > 0
@@ -466,7 +467,8 @@ class Pipeline:
             failed = [r for r in early if not (r.target_text or "").strip()]
             if failed:
                 _restore_orig(page.image, orig_before_erase, self.eraser, failed,
-                              cfg, prob=det_prob, ctd_seg=ctd_seg, union=early_union)
+                              cfg, prob=det_prob, ctd_seg=ctd_seg, union=early_union,
+                              masks=pre)
             # ② 剩下的（相交区 + 译出来的相交区）照常擦
             rest = [r for r in to_erase if id(r) not in erased_early_ids]
             if rest:
