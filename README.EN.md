@@ -115,7 +115,7 @@ cp .env.example .env        # fill in your keys
 docker compose up -d
 ```
 
-The image ships with 6 models (~390 MB) and is **ready out of the box**; to swap or override models, see [DEPLOY.md](DEPLOY.md).
+The image ships with 6 models (~470 MB) and is **ready out of the box**; to swap or override models, see [DEPLOY.md](DEPLOY.md).
 
 ## Development
 

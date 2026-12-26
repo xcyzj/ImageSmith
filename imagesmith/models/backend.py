@@ -95,7 +95,8 @@ class OVSession:
 
     backend = "ov"
 
-    def __init__(self, path: str | Path, device: str = "CPU", threads: int = 0):
+    def __init__(self, path: str | Path, device: str = "CPU", threads: int = 0,
+                 convert: bool = False):
         core = ov_core()
         if core is None:
             raise RuntimeError("openvino 不可用")
@@ -105,7 +106,15 @@ class OVSession:
             cfg["CACHE_DIR"] = cache
         if threads:
             cfg["INFERENCE_NUM_THREADS"] = str(int(threads))
-        self._model = core.compile_model(str(path), device, cfg)
+        if convert:
+            # QDQ 量化动态模型（LGLaMa）：OV 直接 compile_model(onnx) 的动态 shape
+            # 路径会出棋盘噪声；先 convert_model 建模再编译则与 ORT 输出一致。
+            import openvino as ov
+
+            model = ov.convert_model(str(path))
+            self._model = core.compile_model(model, device, cfg)
+        else:
+            self._model = core.compile_model(str(path), device, cfg)
         self._inputs = list(self._model.inputs)
         self._outputs = list(self._model.outputs)
         self._req = self._model.create_infer_request()
@@ -127,16 +136,17 @@ class OVSession:
 
 
 def make_session(path: str | Path, threads: int = 0, arena: bool = True,
-                 prefer: str | None = None):
+                 prefer: str | None = None, convert: bool = False):
     """建推理会话：默认优先 OV，失败回退 ORT。
 
     prefer="ort" 强制走 ONNX Runtime（rec 这类收益极低的模型用）。
+    convert=True 让 OV 走 convert_model（LGLaMa 这类 QDQ 量化动态模型需要）。
     """
     mode = (prefer or os.environ.get("IMAGESMITH_BACKEND") or "auto").lower()
     if mode != "ort" and ov_core() is not None:
         try:
             return OVSession(path, device=os.environ.get("IMAGESMITH_OV_DEVICE", "CPU"),
-                             threads=threads)
+                             threads=threads, convert=convert)
         except Exception as exc:  # noqa: BLE001 - 编译失败只降级
             if mode == "ov":
                 raise

@@ -105,7 +105,7 @@ class Config:
     bubble_model: str = ""             # 空 = assets/.bubble_models/detector.onnx
 
     # --- 擦字 ---
-    inpainter: str = "auto"            # auto / flat / lama / aot / none
+    inpainter: str = "auto"            # auto / flat / lama / none
     mask_dilation: int = 7
     inpaint_padding: int = 6
     # 框外"深色墨线"的保护阈值：面积 >= 该值的深色连通块被当作线画（旁白框边框、气泡描边、

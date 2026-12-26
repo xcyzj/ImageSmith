@@ -52,7 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--to", dest="target_lang", default=None)
     t.add_argument("--from", dest="source_lang", default=None)
     t.add_argument("--translator", default=None, help="baidu / none / original")
-    t.add_argument("--inpainter", default=None, help="auto / flat / aot / lama / none")
+    t.add_argument("--inpainter", default=None, help="auto / flat / lama / none")
     t.add_argument("--detection-limit", type=int, default=None)
     t.add_argument("--direction", default=None, choices=["auto", "horizontal", "vertical"])
     t.add_argument("--font", default=None, help="字体路径")

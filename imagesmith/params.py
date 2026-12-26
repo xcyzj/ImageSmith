@@ -47,8 +47,8 @@ _LANG = {
 _INPAINTER = {
     "auto": "auto", "default": "auto", "sd": "auto",
     "flat": "flat",
-    "aot": "aot",
     "lama": "lama", "lama_large": "lama", "lama_mpe": "lama",
+    "aot": "lama",  # AOT 模型已移除，旧配置映射到模型档
     "none": "none", "original": "none",
 }
 # 翻译器枚举由登记表生成（id + 别名），新增一个引擎只改 registry.py
@@ -201,10 +201,10 @@ PARAMS: tuple[Param, ...] = (
     # --- 擦字 ---
     Param("inpainter", "擦字方式", "enum", "erase",
           paths=("inpainter", "inpainter.inpainter"),
-          choices=(("auto", "自动"), ("flat", "平涂"), ("aot", "AOT"),
-                   ("lama", "LaMa"), ("none", "跳过擦字")),
+          choices=(("auto", "自动"), ("flat", "平涂"),
+                   ("lama", "LGLaMa"), ("none", "跳过擦字")),
           aliases=_INPAINTER,
-          hint="auto 按底色自动选平涂/模型；flat 快且不会把字猜回来；none 只排版不擦字"),
+          hint="auto 按底色自动选平涂/模型（LGLaMa）；flat 快且不会把字猜回来；none 只排版不擦字"),
     Param("inpaint_max_edge", "擦字边长", "int", "erase",
           paths=("inpaint_max_edge", "inpainter.inpainting_size", "inpainting_size"),
           min=256, max=2048, step=64, unit="px",
@@ -344,7 +344,7 @@ _CHOICES_EN: dict[str, dict[str, str]] = {
     # 语言名在英文界面也翻成英文（中文界面仍显示 简体中文 / 繁體中文）
     "target_lang": {"zh": "Simplified Chinese", "zh-TW": "Traditional Chinese",
                     "en": "English", "ja": "Japanese", "ko": "Korean"},
-    "inpainter": {"auto": "Auto", "flat": "Flat fill", "aot": "AOT", "lama": "LaMa",
+    "inpainter": {"auto": "Auto", "flat": "Flat fill", "lama": "LGLaMa",
                   "none": "Skip erase"},
     "ocr_lang_prior": {"auto": "Per-page probe", "off": "Both recognizers"},
     "bubble_detector": {"auto": "Auto", "always": "Force model", "off": "Off"},
@@ -440,17 +440,18 @@ def translators() -> list[dict]:
 
 
 def inpainters() -> list[dict]:
-    model = (_inpaint_model_dir() / "aot.onnx").is_file()
-    reason = "" if model else "未找到 assets/.inpaint_models/aot.onnx；auto 会退回平涂"
-    reason_en = "" if model else "assets/.inpaint_models/aot.onnx not found; auto falls back to flat fill"
+    d = _inpaint_model_dir()
+    model = (d / "lg_lama_qdq.onnx").is_file() or (d / "lama_manga.onnx").is_file()
+    reason = "" if model else ("未找到 assets/.inpaint_models/lg_lama_qdq.onnx"
+                               "（或旧版 lama_manga.onnx）；auto 会退回平涂")
+    reason_en = "" if model else ("assets/.inpaint_models/lg_lama_qdq.onnx "
+                                  "(or legacy lama_manga.onnx) not found; auto falls back to flat fill")
     return [
         {"id": "auto", "label": "自动", "label_en": "Auto", "available": True,
          "reason": "", "reason_en": ""},
         {"id": "flat", "label": "平涂", "label_en": "Flat fill", "available": True,
          "reason": "", "reason_en": ""},
-        {"id": "aot", "label": "AOT", "label_en": "AOT", "available": model,
-         "reason": reason, "reason_en": reason_en},
-        {"id": "lama", "label": "LaMa", "label_en": "LaMa", "available": model,
+        {"id": "lama", "label": "LGLaMa", "label_en": "LGLaMa", "available": model,
          "reason": reason, "reason_en": reason_en},
         {"id": "none", "label": "跳过擦字", "label_en": "Skip erase", "available": True,
          "reason": "", "reason_en": ""},

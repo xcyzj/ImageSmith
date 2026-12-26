@@ -56,7 +56,7 @@ def test_capabilities_matches_registries(client):
     assert [t["id"] for t in caps["translators"]] == registry.ids()
     # 下拉框的枚举值与可用性清单必须是同一份，否则页面会出现"能选但没实现"
     assert [c["value"] for c in _flat(caps)["translator"]["choices"]] == registry.ids()
-    assert [i["id"] for i in caps["inpainters"]] == ["auto", "flat", "aot", "lama", "none"]
+    assert [i["id"] for i in caps["inpainters"]] == ["auto", "flat", "lama", "none"]
     for item in caps["translators"] + caps["inpainters"]:
         assert isinstance(item["available"], bool)
         assert isinstance(item["reason"], str)

@@ -27,7 +27,7 @@ _INPAINT: dict[str, str] = {
     "lama": "lama",
     "lama_large": "lama",
     "lama_mpe": "lama",
-    "aot": "aot",
+    "aot": "lama",  # AOT 模型已移除，旧配置映射到模型档
     "default": "auto",
     "sd": "auto",
     "none": "none",

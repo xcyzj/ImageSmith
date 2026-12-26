@@ -6,9 +6,9 @@
     python scripts/download_models.py --dest /app/assets  # Docker 构建时用
 
 默认从 GitHub Release 拉模型包（见 DESIGN.md §12 借物表）：
-    https://github.com/xcyzj/ImageSmith/releases/download/models-v1/models.tar.gz
+    https://github.com/xcyzj/ImageSmith/releases/download/models-v2/models.tar.gz
 
-模型约 390MB，不进 git；二进制结构、来源、许可见 DESIGN.md §12.2。
+模型约 470MB，不进 git；二进制结构、来源、许可见 DESIGN.md §12.2。
 """
 from __future__ import annotations
 
@@ -22,8 +22,9 @@ from pathlib import Path
 
 # 建仓库后确认 owner/仓库名（Release 附件挂在仓库下）
 REPO = "xcyzj/ImageSmith"
-MODELS_TAG = "models-v1"
+MODELS_TAG = "models-v2"
 MODELS_ASSET = "models.tar.gz"
+MODELS_SHA256 = "e21c8f00c3eaf5cb53d2d0cd5c572049b427d1fa8509e1e3b917094a6d6b736a"
 MODELS_URL = f"https://github.com/{REPO}/releases/download/{MODELS_TAG}/{MODELS_ASSET}"
 
 # 模型包内顶层目录（与 assets/ 结构一致）；缺一不可
@@ -63,7 +64,7 @@ def main() -> None:
     ap.add_argument("--dest", default="models", help="模型目录（默认 ./models，容器内是 /app/assets）")
     ap.add_argument("--url", default=MODELS_URL, help="模型包 URL（默认 GitHub Release）")
     ap.add_argument("--force", action="store_true", help="已存在也重新下载")
-    ap.add_argument("--sha256", default="", help="可选：校验模型包 SHA256")
+    ap.add_argument("--sha256", default=MODELS_SHA256, help="可选：校验模型包 SHA256（默认内置发布包哈希）")
     args = ap.parse_args()
 
     dest = Path(args.dest)

@@ -76,29 +76,28 @@ class Eraser:
         self._fixed_hw = None
 
     # ------------------------------------------------------------------
-    def _aot(self):
+    def _get_session(self):
         return self._load_model()
 
     def _load_model(self):
-        """加载擦字模型：lama_manga.onnx 优先（漫画微调 LaMa），缺了退回 aot.onnx
-        （aot 为预留空位，等找到替代模型再填）。按输入名映射张量（两个模型的
-        input 顺序不同）。文件损坏/被占用（下载写到一半）时逐个候选尝试，别让整页失败。"""
+        """加载擦字模型：优先 LGLaMa（int8 QDQ），缺了/加载失败退回旧 LaMa。
+        LGLaMa 必须通过 backend 的 convert=True 路径（OV convert_model）加载；
+        旧 lama_manga.onnx 保留作回退。文件损坏/被占用时逐个候选尝试。"""
         if self._session is not None:
             return self._session
-        # lama_manga（neavo unified ONNX，AnimeMangaInpainting 漫画微调权重）优先：
-        # 与官方 big-lama 同架构但见过漫画数据，回填更对口；逐个候选尝试，
-        # 缺文件/坏文件（下载写到一半）自动退回下一个，别让整页失败。
-        prefer = ["lama_manga.onnx"] if self.kind in ("auto", "lama") else []
-        # aot.onnx 留作空位：等找到更好的替代模型再填
-        candidates = prefer + ["aot.onnx"]
+        # LGLaMa：与 lama_manga 同源的 AnimeMangaInpainting 权重做了 int8 QDQ
+        # （85MB），OV 下局部推理约快 20%；旧 LaMa 作为非量化回退。
+        prefer = [("lg_lama_qdq.onnx", True), ("lama_manga.onnx", False)] \
+            if self.kind in ("auto", "lama") else []
         from .backend import make_session
 
-        for name in candidates:
+        for name, convert in prefer:
             path = self.model_dir / name
             if not path.is_file():
                 continue
             try:
-                self._session = make_session(path, threads=self.threads, arena=self.arena)
+                self._session = make_session(path, threads=self.threads, arena=self.arena,
+                                             convert=convert)
             except Exception as exc:  # noqa: BLE001 - 坏模型只降级，不炸页面
                 log.warning("inpaint model %s unavailable (%s); trying next", name, exc)
                 self._session = None
@@ -108,7 +107,7 @@ class Eraser:
             self._mask_idx = next((i for i, n in enumerate(self._names) if "mask" in n.lower()), 1)
             self._img_idx = 1 - self._mask_idx
             # 固定空间尺寸的导出模型（如 512×512）要整块补边，记下目标尺寸；
-            # 动态尺寸（AOT）记 None。
+            # 动态尺寸记 None。
             shp = self._session.get_inputs()[self._img_idx].shape
             self._fixed_hw = (shp[2], shp[3]) if len(shp) == 4 and all(
                 isinstance(d, int) and d > 0 for d in shp[2:4]) else None
@@ -391,7 +390,7 @@ class Eraser:
         mode = (getattr(region, "erase_mode", "") or "lama").lower()
         if self.kind == "none":
             return img.copy()
-        if self.kind in ("aot", "lama"):
+        if self.kind == "lama":
             # 强制档就真强制：显式选了模型就全走模型。
             use_model = True
         elif self.kind == "flat":
@@ -417,7 +416,7 @@ class Eraser:
         filled_roi: np.ndarray
         if use_model:
             # ③：Telea 分支已删除（12/15 两个黄色实底气气泡上沿都有它从黑分格线
-            # 拖出的黑锯齿，实底也照拖，无条件有害）。所有模型路由一律 LaMa
+            # 拖出的黑锯齿，实底也照拖，无条件有害）。所有模型路由一律 LaMa 系
             # （生成式重建，manga-image-translator 源码同款：掩码内取生成结果）。
             model_out = self._inpaint_model(roi, m, cfg)
             filled_roi = model_out if model_out is not None else np.full_like(roi, paper)
@@ -429,7 +428,7 @@ class Eraser:
         return out
 
     def _inpaint_model(self, roi: np.ndarray, mask: np.ndarray, cfg: Config) -> np.ndarray | None:
-        sess = self._aot()
+        sess = self._get_session()
         if sess is None:
             return None
         h0, w0 = roi.shape[:2]

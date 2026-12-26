@@ -1,5 +1,5 @@
 # ImageSmith —— 图像文字翻译服务
-# 设计：镜像自带模型（下载脚本从 GitHub Release 拉模型包，约 390MB），开箱即用；
+# 设计：镜像自带模型（下载脚本从 GitHub Release 拉模型包，约 470MB），开箱即用；
 #      也可挂载 /app/assets 覆盖（例如换别的模型）。镜像总计约 1GB。
 #
 # 构建参数（都可从 .env / docker compose 传）：
@@ -38,7 +38,7 @@ RUN if [ -n "$PIP_INDEX_URL" ]; then \
 COPY imagesmith ./imagesmith
 COPY scripts ./scripts
 
-# 模型随镜像：从 GitHub Release 拉模型包（6 项，约 390MB）解压到 /app/assets
+# 模型随镜像：从 GitHub Release 拉模型包（6 项，约 470MB）解压到 /app/assets
 RUN python scripts/download_models.py --dest /app/assets
 
 # 配置挂载；模型已在镜像里，挂载 /app/assets 可覆盖

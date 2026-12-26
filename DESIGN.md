@@ -97,14 +97,15 @@
 
 ## 6. 模型层
 
-6 项模型放在 `assets/` 下（约 390MB），镜像自带；挂载 `/app/assets` 可覆盖：
+6 项模型放在 `assets/` 下（约 470MB），镜像自带；挂载 `/app/assets` 可覆盖：
 
 | 模型                          | 路径                                | 用途                      |
 | --------------------------- | --------------------------------- | ----------------------- |
 | PP-OCRv6_manga det/rec + 字典 | `.ocr_models_manga/`              | 默认 OCR                  |
 | 韩文 rec（可选加载）                | `.ocr_models_manga/ko_rec.onnx`   | 韩文 OCR（文件放齐即启用）         |
 | 气泡检测 RT-DETR-v2 int8        | `.bubble_models/detector.onnx`    | 气泡框                     |
-| LaMa（lama_manga）            | `.inpaint_models/lama_manga.onnx` | 默认擦字                    |
+| LGLaMa（int8 QDQ）            | `.inpaint_models/lg_lama_qdq.onnx` | 默认擦字（82MB，OV 走 convert_model） |
+| LaMa（lama_manga，回退）         | `.inpaint_models/lama_manga.onnx` | 旧默认，缺 LGLaMa 或加载失败时回退  |
 | comic-text-detector         | `.ctd/ctd.onnx`                   | CTD 后端                  |
 | Koharu（YOLO26s-seg）         | `.koharu/koharu.onnx`             | 气泡分割（③ 信号）              |
 | 字体                          | `fonts/`                          | 排版（Noto Sans/Serif CJK） |
@@ -170,7 +171,7 @@
 3. 无 mask 且 textured → **lama**
 4. 有 mask、`m_std < 15`、interior_clean（均匀实底）→ **flat**（平涂）
 5. 兜底 → **lama**
-- 擦除模型优先 `lama_manga.onnx`；`aot.onnx` 留作空位（等替代模型）
+- 擦除模型优先 `lg_lama_qdq.onnx`（OV 需走 `convert_model` 加载），缺了/失败回退 `lama_manga.onnx`
 - `inpaint_max_edge=512` 限制 ROI 最长边，防 OOM
 - 掩码来自：Koharu mask / CTD seg / det 概率图（并集互补盲区）
 
@@ -219,11 +220,12 @@ imagesmith/
 | 气泡检测 RT-DETR-v2 int8        | `.bubble_models/detector.onnx`    | [ogkalu/comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)                                                                                                   | Apache-2.0                  |
 | PP-OCRv6_manga det/rec + 字典 | `.ocr_models_manga/`              | [PaddlePaddle](https://github.com/PaddlePaddle/PaddleOCR) → ONNX（[mg-chao/paddle-ocr-rs](https://github.com/mg-chao/paddle-ocr-rs)）                                                                     | Apache-2.0                  |
 | 韩文 rec                      | `.ocr_models_manga/ko_rec.onnx`   | [PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx)                                                                                     | Apache-2.0                  |
-| LaMa（lama_manga）            | `.inpaint_models/lama_manga.onnx` | [neavo/lama-large-fp32-unified-webgpu](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（WebGPU 导出；本仓库插 Cast(f64↔f32) 补丁）                                                                    | MIT                         |
+| **LGLaMa（int8 QDQ）**         | `.inpaint_models/lg_lama_qdq.onnx` | [neavo/LGLaMa-ONNX](https://huggingface.co/neavo/LGLaMa-ONNX)（与下方 LaMa 同权重，int8 QDQ 导出，85MB）                                                                                                  | MIT                         |
+| LaMa（lama_manga，回退）         | `.inpaint_models/lama_manga.onnx` | [neavo/lama-large-fp32-unified-webgpu](https://huggingface.co/neavo/lama-large-fp32-unified-webgpu)（WebGPU 导出；本仓库插 Cast(f64↔f32) 补丁）                                                                    | MIT                         |
 | comic-text-detector         | `.ctd/ctd.onnx`                   | [mayocream/comic-text-detector-onnx](https://huggingface.co/mayocream/comic-text-detector-onnx)（HF 镜像，字节一致已比对；来源 [dmMaze/comic-text-detector](https://github.com/dmMaze/comic-text-detector) 为 GPL-3.0） | Apache-2.0（声明）/ 原项目 GPL-3.0 |
 | Koharu（YOLO26s-seg）         | `.koharu/koharu.onnx`             | [Liiesl/bubble-segment-onnx](https://huggingface.co/Liiesl/bubble-segment-onnx) ← 来源 [mayocream/koharu-yolo26s](https://huggingface.co/mayocream/koharu-yolo26s)                                        | **AGPL-3.0**                |
 
-**废案（不进镜像/下载清单）**：`aot.onnx`（[ogkalu/aot-inpainting](https://huggingface.co/ogkalu/aot-inpainting)，快档擦字，实测效果不可用，留作空位）、`.ocr_models/`（通用 PP-OCRv6，代码无引用）。
+**废案**：`aot.onnx`（[ogkalu/aot-inpainting](https://huggingface.co/ogkalu/aot-inpainting)，实测效果不可用，已从代码、界面与模型目录移除，旧配置 `aot` 映射到模型档）、`.ocr_models/`（通用 PP-OCRv6，代码无引用）。
 
 > 许可说明：项目整体 GPL-3.0；`koharu.onnx` 为 AGPL-3.0。用户口径「只开源不商用」→ AGPL-3.0 不构成约束。
 
