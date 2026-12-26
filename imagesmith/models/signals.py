@@ -393,18 +393,22 @@ def _pick_bubble(items, meta, rect: tuple[int, int, int, int], min_conf: float,
     return best
 
 
-class ChunkMask:
-    """长页分块 Koharu 实例掩码的轻量视图：块数组 + 整页尺寸。
+class MaskView:
+    """掩码的轻量视图：只保存非零包围盒裁块 + 整页偏移，兼容整页掩码读法。
 
-    旧实现每个带掩码的区域都 `np.zeros((H, W), bool)` 再贴回整页
-    （1204×17392 每区 ~20MB，scroll_6up 37 区累计 318MB）。
-    这里保留块引用，按需切片返回块外为 0 的窗口，兼容 `.shape` 和
-    `mask[y0:y1, x0:x1] > 0` 的读法（render / _region_mask / _inner_stats）。
+    分块长页与普通页统一用这个表示：
+    - 普通页 Koharu 掩码原本是整页 bool 数组（每区 ~1.7–4MB）；这里裁到非零
+      bbox 再存，保留内存按气泡实际面积算；
+    - 长页分块掩码原本每区 `np.zeros((H,W),bool)` 贴回整页（1204×17392 每区
+      ~20MB）；这里直接裁块 + 偏移，不再分配整页。
+    接口与 ndarray 对齐到消费方实际用法：`.shape` 返回整页尺寸，
+    `mask[y0:y1, x0:x1]` 返回块外为 0 的 bool 窗口，`to_full()` 按需物化整页。
     """
-    __slots__ = ("blk", "y_off", "h", "w")
+    __slots__ = ("blk", "x_off", "y_off", "h", "w")
 
-    def __init__(self, blk: np.ndarray, y_off: int, h: int, w: int):
-        self.blk = blk
+    def __init__(self, blk: np.ndarray, x_off: int, y_off: int, h: int, w: int):
+        self.blk = np.ascontiguousarray(blk)
+        self.x_off = int(x_off)
         self.y_off = int(y_off)
         self.h = int(h)
         self.w = int(w)
@@ -413,9 +417,18 @@ class ChunkMask:
     def shape(self) -> tuple[int, int]:
         return (self.h, self.w)
 
+    def to_full(self) -> np.ndarray:
+        full = np.zeros((self.h, self.w), bool)
+        bh, bw = self.blk.shape[:2]
+        y0, x0 = self.y_off, self.x_off
+        y1, x1 = min(self.h, y0 + bh), min(self.w, x0 + bw)
+        if y1 > y0 and x1 > x0:
+            full[y0:y1, x0:x1] = self.blk[:y1 - y0, :x1 - x0]
+        return full
+
     def __getitem__(self, key) -> np.ndarray:
         if not isinstance(key, tuple) or len(key) != 2:
-            raise TypeError("ChunkMask 只支持 mask[y0:y1, x0:x1] 二维切片")
+            raise TypeError("MaskView 只支持 mask[y0:y1, x0:x1] 二维切片")
         ky, kx = key
         int_y = isinstance(ky, (int, np.integer))
         int_x = isinstance(kx, (int, np.integer))
@@ -424,27 +437,33 @@ class ChunkMask:
         if int_x:
             kx = slice(int(kx), int(kx) + 1)
         if not (isinstance(ky, slice) and isinstance(kx, slice)):
-            raise TypeError("ChunkMask 切片必须为 slice/int")
+            raise TypeError("MaskView 切片必须为 slice/int")
         y0, y1, _ = ky.indices(self.h)
         x0, x1, _ = kx.indices(self.w)
         out = np.zeros((max(0, y1 - y0), max(0, x1 - x0)), bool)
         bh, bw = self.blk.shape[:2]
         by0, by1 = max(y0, self.y_off), min(y1, self.y_off + bh)
-        bx0, bx1 = max(x0, 0), min(x1, bw)
+        bx0, bx1 = max(x0, self.x_off), min(x1, self.x_off + bw)
         if by1 > by0 and bx1 > bx0:
             out[by0 - y0:by1 - y0, bx0 - x0:bx1 - x0] = \
-                self.blk[by0 - self.y_off:by1 - self.y_off, bx0:bx1]
+                self.blk[by0 - self.y_off:by1 - self.y_off,
+                         bx0 - self.x_off:bx1 - self.x_off]
         if int_y:
             out = out[0]
         if int_x:
             out = out[:, 0] if out.ndim == 2 else out[0]
         return out
 
-    def to_full(self) -> np.ndarray:
-        full = np.zeros((self.h, self.w), bool)
-        bh, bw = self.blk.shape[:2]
-        full[self.y_off:self.y_off + bh, :bw] = self.blk
-        return full
+
+def _mask_view(mask: np.ndarray, x_off: int, y_off: int, h: int, w: int) -> MaskView:
+    """把一块掩码裁到非零包围盒再包成 MaskView；空掩码退回原块。"""
+    mb = mask if mask.dtype == bool else (mask > 0)
+    u8 = mb.view(np.uint8) if mb.flags.c_contiguous else mb.astype(np.uint8)
+    mx, my, mw, mh = cv2.boundingRect(u8)
+    if mw <= 0 or mh <= 0:
+        return MaskView(mask, x_off, y_off, h, w)
+    crop = mask[my:my + mh, mx:mx + mw]
+    return MaskView(crop, x_off + mx, y_off + my, h, w)
 
 
 # ---------------------------------------------------------------- 信号计算
@@ -473,14 +492,13 @@ def _inner_stats(img: np.ndarray, gray: np.ndarray, mask: np.ndarray,
     # 原来整页 erode + 整页布尔运算，15 号 338ms → 138ms。
     # 整页 `mask > 0` 转换与 sum 各一次也去掉：bool 掩码直接 view 成 uint8 找
     # 包围盒，n_total 只在包围盒内 count_nonzero（与整页计数逐位一致）。
-    if isinstance(mask, ChunkMask):
+    if isinstance(mask, MaskView):
         blk = mask.blk
         mb = blk if blk.dtype == bool else (blk > 0)
-        mb_u8 = mb.view(np.uint8) if mb.flags.c_contiguous else mb.astype(np.uint8)
-        mx, my0, mw, mh = cv2.boundingRect(mb_u8)
-        my = my0 + mask.y_off
-        if mw <= 0 or mh <= 0:
+        if mb.size == 0 or not mb.any():
             return 0.0, -1.0, 0, 0, 0.0
+        mh, mw = mb.shape[:2]
+        mx, my = mask.x_off, mask.y_off
         pad = 2 * erode
         y0, y1 = max(0, my - pad), min(mask.h, my + mh + pad)
         x0, x1 = max(0, mx - pad), min(mask.w, mx + mw + pad)
@@ -488,7 +506,7 @@ def _inner_stats(img: np.ndarray, gray: np.ndarray, mask: np.ndarray,
         core = cv2.erode(sub, np.ones((erode, erode), np.uint8)) > 0
         inner = core & ~excl[y0:y1, x0:x1]
         n_inner = int(inner.sum())
-        n_total = int(np.count_nonzero(mb[my0:my0 + mh, mx:mx + mw]))
+        n_total = int(np.count_nonzero(mb))
     else:
         mb = mask if mask.dtype == bool else (mask > 0)
         mb_u8 = mb.view(np.uint8) if mb.flags.c_contiguous else mb.astype(np.uint8)
@@ -721,6 +739,7 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
 
     inst_ids: dict[int, int] = {}
     inner_cache: dict[tuple[int, int], tuple] = {}
+    view_cache: dict[tuple[int, int], MaskView] = {}
     for r in regions:
         # ① 原图窗口：擦除后这些信息就没了，必须在这一刻挂到 Region 上。
         r.orig_fs = _orig_font_size(r)
@@ -736,11 +755,12 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
                 picked = _pick_bubble(items, meta, r.rect, KOH_RESCUE_CONF, cache, timing)
             if picked is not None:
                 mask_blk, moff = picked[3], picked[4]
-                if mask_blk.shape[0] != H:
-                    # 分块：保留块视图（块外按 0 切片），不再每区贴回整页
-                    mask = ChunkMask(mask_blk, moff, H, W)
-                else:
-                    mask = mask_blk
+                # 分块长页与普通页统一成轻量 MaskView（裁到非零 bbox + 偏移），
+                # 不再整页贴回/常驻整页 bool 数组；同块掩码被多区共用时复用视图。
+                vkey = (id(mask_blk), moff)
+                mask = view_cache.get(vkey)
+                if mask is None:
+                    mask = view_cache[vkey] = _mask_view(mask_blk, 0, moff, H, W)
                 # 存引用（cache 去重过，同泡区域共享同一对象，无额外内存）：
                 # 擦除阶段把 CTD 归属掩码裁回气泡内（inpaint._region_mask）。
                 r.bubble_mask = mask
@@ -763,7 +783,7 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
             if cd_excl and r.bg_color is not None:
                 # 复现已否决的 color-distance 变体（仅供复核 4 个 transparent→flat 区域）
                 diff = np.abs(img.astype(np.int16) - np.array(r.bg_color, np.int16)).sum(axis=2)
-                mbool = mask.to_full() if isinstance(mask, ChunkMask) else mask
+                mbool = mask.to_full() if isinstance(mask, MaskView) else mask
                 rexcl = excl | ((diff > 90) & (mbool > 0))
             # 返回 (bright, m_std, n_inner, n_total, dark)：统计在窗口内完成，
             # 不再把整页 inner 掩码交给调用方二次索引。同一气泡 mask 被多个区
