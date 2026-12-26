@@ -393,6 +393,60 @@ def _pick_bubble(items, meta, rect: tuple[int, int, int, int], min_conf: float,
     return best
 
 
+class ChunkMask:
+    """长页分块 Koharu 实例掩码的轻量视图：块数组 + 整页尺寸。
+
+    旧实现每个带掩码的区域都 `np.zeros((H, W), bool)` 再贴回整页
+    （1204×17392 每区 ~20MB，scroll_6up 37 区累计 318MB）。
+    这里保留块引用，按需切片返回块外为 0 的窗口，兼容 `.shape` 和
+    `mask[y0:y1, x0:x1] > 0` 的读法（render / _region_mask / _inner_stats）。
+    """
+    __slots__ = ("blk", "y_off", "h", "w")
+
+    def __init__(self, blk: np.ndarray, y_off: int, h: int, w: int):
+        self.blk = blk
+        self.y_off = int(y_off)
+        self.h = int(h)
+        self.w = int(w)
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return (self.h, self.w)
+
+    def __getitem__(self, key) -> np.ndarray:
+        if not isinstance(key, tuple) or len(key) != 2:
+            raise TypeError("ChunkMask 只支持 mask[y0:y1, x0:x1] 二维切片")
+        ky, kx = key
+        int_y = isinstance(ky, (int, np.integer))
+        int_x = isinstance(kx, (int, np.integer))
+        if int_y:
+            ky = slice(int(ky), int(ky) + 1)
+        if int_x:
+            kx = slice(int(kx), int(kx) + 1)
+        if not (isinstance(ky, slice) and isinstance(kx, slice)):
+            raise TypeError("ChunkMask 切片必须为 slice/int")
+        y0, y1, _ = ky.indices(self.h)
+        x0, x1, _ = kx.indices(self.w)
+        out = np.zeros((max(0, y1 - y0), max(0, x1 - x0)), bool)
+        bh, bw = self.blk.shape[:2]
+        by0, by1 = max(y0, self.y_off), min(y1, self.y_off + bh)
+        bx0, bx1 = max(x0, 0), min(x1, bw)
+        if by1 > by0 and bx1 > bx0:
+            out[by0 - y0:by1 - y0, bx0 - x0:bx1 - x0] = \
+                self.blk[by0 - self.y_off:by1 - self.y_off, bx0:bx1]
+        if int_y:
+            out = out[0]
+        if int_x:
+            out = out[:, 0] if out.ndim == 2 else out[0]
+        return out
+
+    def to_full(self) -> np.ndarray:
+        full = np.zeros((self.h, self.w), bool)
+        bh, bw = self.blk.shape[:2]
+        full[self.y_off:self.y_off + bh, :bw] = self.blk
+        return full
+
+
 # ---------------------------------------------------------------- 信号计算
 def _glyph_mask(prob: np.ndarray) -> np.ndarray:
     """det 概率图 → 字像素掩码（膨胀覆盖 AA 边缘与描边外沿）。"""
@@ -419,19 +473,36 @@ def _inner_stats(img: np.ndarray, gray: np.ndarray, mask: np.ndarray,
     # 原来整页 erode + 整页布尔运算，15 号 338ms → 138ms。
     # 整页 `mask > 0` 转换与 sum 各一次也去掉：bool 掩码直接 view 成 uint8 找
     # 包围盒，n_total 只在包围盒内 count_nonzero（与整页计数逐位一致）。
-    mb = mask if mask.dtype == bool else (mask > 0)
-    mb_u8 = mb.view(np.uint8) if mb.flags.c_contiguous else mb.astype(np.uint8)
-    mx, my, mw, mh = cv2.boundingRect(mb_u8)
-    if mw <= 0 or mh <= 0:
-        return 0.0, -1.0, 0, 0, 0.0
-    pad = 2 * erode
-    y0, y1 = max(0, my - pad), min(mask.shape[0], my + mh + pad)
-    x0, x1 = max(0, mx - pad), min(mask.shape[1], mx + mw + pad)
-    sub = mb[y0:y1, x0:x1].astype(np.uint8)
-    core = cv2.erode(sub, np.ones((erode, erode), np.uint8)) > 0
-    inner = core & ~excl[y0:y1, x0:x1]
-    n_inner = int(inner.sum())
-    n_total = int(np.count_nonzero(mb[my:my + mh, mx:mx + mw]))
+    if isinstance(mask, ChunkMask):
+        blk = mask.blk
+        mb = blk if blk.dtype == bool else (blk > 0)
+        mb_u8 = mb.view(np.uint8) if mb.flags.c_contiguous else mb.astype(np.uint8)
+        mx, my0, mw, mh = cv2.boundingRect(mb_u8)
+        my = my0 + mask.y_off
+        if mw <= 0 or mh <= 0:
+            return 0.0, -1.0, 0, 0, 0.0
+        pad = 2 * erode
+        y0, y1 = max(0, my - pad), min(mask.h, my + mh + pad)
+        x0, x1 = max(0, mx - pad), min(mask.w, mx + mw + pad)
+        sub = mask[y0:y1, x0:x1].astype(np.uint8)
+        core = cv2.erode(sub, np.ones((erode, erode), np.uint8)) > 0
+        inner = core & ~excl[y0:y1, x0:x1]
+        n_inner = int(inner.sum())
+        n_total = int(np.count_nonzero(mb[my0:my0 + mh, mx:mx + mw]))
+    else:
+        mb = mask if mask.dtype == bool else (mask > 0)
+        mb_u8 = mb.view(np.uint8) if mb.flags.c_contiguous else mb.astype(np.uint8)
+        mx, my, mw, mh = cv2.boundingRect(mb_u8)
+        if mw <= 0 or mh <= 0:
+            return 0.0, -1.0, 0, 0, 0.0
+        pad = 2 * erode
+        y0, y1 = max(0, my - pad), min(mask.shape[0], my + mh + pad)
+        x0, x1 = max(0, mx - pad), min(mask.shape[1], mx + mw + pad)
+        sub = mb[y0:y1, x0:x1].astype(np.uint8)
+        core = cv2.erode(sub, np.ones((erode, erode), np.uint8)) > 0
+        inner = core & ~excl[y0:y1, x0:x1]
+        n_inner = int(inner.sum())
+        n_total = int(np.count_nonzero(mb[my:my + mh, mx:mx + mw]))
     if n_inner < 40:
         return 0.0, -1.0, n_inner, n_total, 0.0
     vals = gray[y0:y1, x0:x1][inner]
@@ -666,9 +737,8 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
             if picked is not None:
                 mask_blk, moff = picked[3], picked[4]
                 if mask_blk.shape[0] != H:
-                    # 分块：mask 是块尺寸，贴回整页（擦除/统计都按整页坐标取）
-                    mask = np.zeros((H, W), bool)
-                    mask[moff:moff + mask_blk.shape[0]] = mask_blk
+                    # 分块：保留块视图（块外按 0 切片），不再每区贴回整页
+                    mask = ChunkMask(mask_blk, moff, H, W)
                 else:
                     mask = mask_blk
                 # 存引用（cache 去重过，同泡区域共享同一对象，无额外内存）：
@@ -693,7 +763,8 @@ def assign(img: np.ndarray, prob: np.ndarray | None, regions: list[Region],
             if cd_excl and r.bg_color is not None:
                 # 复现已否决的 color-distance 变体（仅供复核 4 个 transparent→flat 区域）
                 diff = np.abs(img.astype(np.int16) - np.array(r.bg_color, np.int16)).sum(axis=2)
-                rexcl = excl | ((diff > 90) & (mask > 0))
+                mbool = mask.to_full() if isinstance(mask, ChunkMask) else mask
+                rexcl = excl | ((diff > 90) & (mbool > 0))
             # 返回 (bright, m_std, n_inner, n_total, dark)：统计在窗口内完成，
             # 不再把整页 inner 掩码交给调用方二次索引。同一气泡 mask 被多个区
             # 共享且 erode 相同时复用结果（cd_excl 实验分支除外）。
