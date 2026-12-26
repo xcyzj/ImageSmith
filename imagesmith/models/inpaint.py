@@ -124,6 +124,8 @@ class Eraser:
         避免重复计算（overlap 模式需要先按掩码判断"能否提前擦"）。"""
         out = img.copy()
         full_mask = np.zeros(img.shape[:2], np.uint8)
+        sigma = float(getattr(cfg, "erase_feather", 0.5) or 0.0)
+        h_img, w_img = img.shape[:2]
         for region in regions:
             pre = masks.get(id(region)) if masks else None
             if pre is not None:
@@ -132,18 +134,42 @@ class Eraser:
                 mask, stats = self._region_mask(img, region, cfg, prob, ctd_seg)
             if mask is None:
                 continue
-            res = self._fill(out, region, mask, cfg, stats, prob)
+            filled, fy0, fy1, fx0, fx1 = self._fill(out, region, mask, cfg, stats, prob)
+            # 掩码包围盒：full_mask 合并与羽化都在盒子附近做完，不扫整页。
+            bx, by, bw, bh = cv2.boundingRect(mask)
+            if bw <= 0 or bh <= 0:
+                region.mask = mask
+                continue
             # 羽化宽度 = cfg.erase_feather（像素）。0 表示硬边（仍保留 1px 反锯齿由 sigma=0.5 完成）。
             # 历史教训：原值固定 2.0 会在掩码外多出半透明带，
             # 带内 1/4~2/3 的深色墨线被冲淡 → 气泡描边发虚、四角模糊。
-            sigma = float(getattr(cfg, "erase_feather", 0.5) or 0.0)
+            # 窗口外 alpha 恒为 0，取 bbox 外扩核半径 + 8px（OpenCV 浮点高斯会按
+            # SIMD 宽度多读边界，外扩不足会差 1ULP），结果与整页模糊逐像素一致。
+            rad = max(1, int(np.ceil(4.0 * sigma)) + 8) if sigma > 0.0 else 1
+            wx0 = max(0, bx - rad)
+            wy0 = max(0, by - rad)
+            wx1 = min(w_img, bx + bw + rad)
+            wy1 = min(h_img, by + bh + rad)
+            m_win = (mask[wy0:wy1, wx0:wx1] > 0).astype(np.float32)
             if sigma <= 0.0:
-                alpha = (mask > 0).astype(np.float32)[:, :, None]
+                a = m_win[:, :, None]
             else:
-                alpha = cv2.GaussianBlur((mask > 0).astype(np.float32), (0, 0), sigma)[:, :, None]
-            x0, y0 = region.meta_origin if hasattr(region, "meta_origin") else (0, 0)
-            out = _blend(out, res, alpha, x0, y0)
-            full_mask = np.maximum(full_mask, mask)
+                a = cv2.GaussianBlur(m_win, (0, 0), sigma)[:, :, None]
+            dst = out[wy0:wy1, wx0:wx1]
+            if filled is not None:
+                # 只有 ROI 内被填充过，ROI 外 layer 与 dst 相同（等价于旧版整页 res）
+                layer = dst.copy()
+                iy0, iy1 = max(fy0, wy0), min(fy1, wy1)
+                ix0, ix1 = max(fx0, wx0), min(fx1, wx1)
+                if iy0 < iy1 and ix0 < ix1:
+                    layer[iy0 - wy0:iy1 - wy0, ix0 - wx0:ix1 - wx0] = \
+                        filled[iy0 - fy0:iy1 - fy0, ix0 - fx0:ix1 - fx0]
+            else:
+                layer = dst
+            mixed = dst.astype(np.float32) * (1 - a) + layer.astype(np.float32) * a
+            out[wy0:wy1, wx0:wx1] = np.clip(mixed, 0, 255).astype(np.uint8)
+            full_mask[by:by + bh, bx:bx + bw] = np.maximum(
+                full_mask[by:by + bh, bx:bx + bw], mask[by:by + bh, bx:bx + bw])
             region.mask = mask
         return out, full_mask
 
@@ -336,17 +362,22 @@ class Eraser:
     def _fill(self, img: np.ndarray, region: Region, mask: np.ndarray, cfg: Config,
               stats: tuple[float, float, np.ndarray, float] = (1.0, 255.0, np.zeros(3, np.float32), 0.0),
               prob: np.ndarray | None = None) -> np.ndarray:
-        """返回与整页同尺寸的"填充结果"图层（只有 mask 区域有意义）。"""
+        """返回 (填充后的 ROI 小图, y0, y1, x0, x1)；不再拷贝整页。
+
+        kind="none" 或无需填充时返回 (None, 0, 0, 0, 0)，调用方按"层与当前图相同"处理。
+        """
+        if self.kind == "none":
+            return None, 0, 0, 0, 0
         h, w = img.shape[:2]
         x0, y0, x1, y1 = region.rect
         # ROI 必须盖住掩码的全部范围：③ CTD 归属掩码可能延伸到 region.rect 之外
         # （04#5 第三行在 region 框外 41px——ROI 不盖到就永远擦不到）
-        ys, xs = np.where(mask > 0)
-        if len(ys):
-            y0 = min(y0, int(ys.min()))
-            y1 = max(y1, int(ys.max()) + 1)
-            x0 = min(x0, int(xs.min()))
-            x1 = max(x1, int(xs.max()) + 1)
+        bxm, bym, bwm, bhm = cv2.boundingRect(mask)
+        if bwm > 0 and bhm > 0:
+            y0 = min(y0, bym)
+            y1 = max(y1, bym + bhm)
+            x0 = min(x0, bxm)
+            x1 = max(x1, bxm + bwm)
         y0, x0 = max(0, y0), max(0, x0)
         y1, x1 = min(img.shape[0], y1), min(img.shape[1], x1)
         pad = int(cfg.inpaint_padding)
@@ -362,14 +393,12 @@ class Eraser:
         x0, y0, x1, y1 = X0, Y0, X1, Y1
         roi = img[y0:y1, x0:x1]
 
-        paper, bright_share = _paper_color(roi, m)
         # ③ 两路合并：擦除决策已在擦除前用原图一次性预计算（signals.assign →
         # region.erase_mode），这里只照着执行。旧的 ring_*/flat_ok/_cover_score/
         # degraded_flat 判据全部退役（函数保留可回滚）——它们在填色那一刻猜底色，
         # 方向与人工真值相反（35 号 09/13 判平涂、04/05 判 LaMa），且用的是被
         # 前序区域擦过的图。方向反转：默认 LaMa，只有确凿均匀实底才平涂。
         is_bubble = region.bubble is not None or region.bubble_fill >= 0.5
-        ring_paper = _ring_is_paper(stats)
         ring_uniform = _ring_is_uniform(stats)
         # 内部采样：掩码内"与背景色距离近"的像素 = "要被填掉的背景"本身（平涂取色用）。
         # 不能用 prob<0.2 排除文字——det 对低对比彩色字无响应，粉字像素会漏进来
@@ -388,8 +417,6 @@ class Eraser:
                     istd = float(near.astype(np.float32).std(axis=0).mean())
                     int_uniform = istd <= 14.0
         mode = (getattr(region, "erase_mode", "") or "lama").lower()
-        if self.kind == "none":
-            return img.copy()
         if self.kind == "lama":
             # 强制档就真强制：显式选了模型就全走模型。
             use_model = True
@@ -411,7 +438,7 @@ class Eraser:
             elif ring_uniform:
                 flat_color = stats[2]
             else:
-                flat_color = paper
+                flat_color = _paper_color(roi, m)[0]
 
         filled_roi: np.ndarray
         if use_model:
@@ -419,13 +446,11 @@ class Eraser:
             # 拖出的黑锯齿，实底也照拖，无条件有害）。所有模型路由一律 LaMa 系
             # （生成式重建，manga-image-translator 源码同款：掩码内取生成结果）。
             model_out = self._inpaint_model(roi, m, cfg)
-            filled_roi = model_out if model_out is not None else np.full_like(roi, paper)
+            filled_roi = model_out if model_out is not None else np.full_like(roi, _paper_color(roi, m)[0])
         else:
-            filled_roi = np.full_like(roi, flat_color if flat_color is not None else paper)
+            filled_roi = np.full_like(roi, flat_color)
 
-        out = img.copy()
-        out[y0:y1, x0:x1] = filled_roi
-        return out
+        return filled_roi, y0, y1, x0, x1
 
     def _inpaint_model(self, roi: np.ndarray, mask: np.ndarray, cfg: Config) -> np.ndarray | None:
         sess = self._get_session()
