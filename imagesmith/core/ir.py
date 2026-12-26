@@ -32,9 +32,10 @@ class Region:
     kind: str = "text"                    # text / sfx（拟声词、音效字）
     bubble_label: int = -1                # 所属气泡的连通域 id（-1 = 没找到）
     in_bubble: bool = True                # 文字是否真的在气球框内（气泡检测器判定，见 merge.in_balloon）
-    # Koharu 实例掩码（页级 uint8 0/255，signals.assign 存引用；擦除阶段把
-    # CTD 归属掩码裁回气泡内，见 inpaint._region_mask）。
-    bubble_mask: Optional[np.ndarray] = None
+    # Koharu 实例掩码：普通页/长页统一为 signals.MaskView 轻量视图（支持 .shape、
+    # 常规二维切片、to_full()/np.asarray 取整页 bool 数组；None = 无掩码）。
+    # 擦除阶段把 CTD 归属掩码裁回气泡内，见 inpaint._region_mask。
+    bubble_mask: Optional[Any] = None
     lines: list["Region"] = field(default_factory=list)   # 合并前的原始行
     # ③ 两路合并：擦除方式在擦除开始前用原图一次性预计算（signals.assign），
     # "flat" / "lama" / ""（空 = 不进擦除流程的区）。_fill 只照着执行，不再猜底色。

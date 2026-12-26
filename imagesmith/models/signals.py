@@ -403,6 +403,8 @@ class MaskView:
       ~20MB）；这里直接裁块 + 偏移，不再分配整页。
     接口与 ndarray 对齐到消费方实际用法：`.shape` 返回整页尺寸，
     `mask[y0:y1, x0:x1]` 返回块外为 0 的 bool 窗口，`to_full()` 按需物化整页。
+    外部调试要用整页数组时可 `np.asarray(mask)` / `to_full()`；直接传给
+    `cv2.*`（如 imencode）前也要先 `np.asarray(mask)`。
     """
     __slots__ = ("blk", "x_off", "y_off", "h", "w")
 
@@ -426,33 +428,29 @@ class MaskView:
             full[y0:y1, x0:x1] = self.blk[:y1 - y0, :x1 - x0]
         return full
 
+    def __array__(self, dtype=None, copy=None) -> np.ndarray:
+        out = self.to_full()
+        return out if dtype is None else out.astype(dtype, copy=False)
+
     def __getitem__(self, key) -> np.ndarray:
-        if not isinstance(key, tuple) or len(key) != 2:
-            raise TypeError("MaskView 只支持 mask[y0:y1, x0:x1] 二维切片")
-        ky, kx = key
-        int_y = isinstance(ky, (int, np.integer))
-        int_x = isinstance(kx, (int, np.integer))
-        if int_y:
-            ky = slice(int(ky), int(ky) + 1)
-        if int_x:
-            kx = slice(int(kx), int(kx) + 1)
-        if not (isinstance(ky, slice) and isinstance(kx, slice)):
-            raise TypeError("MaskView 切片必须为 slice/int")
-        y0, y1, _ = ky.indices(self.h)
-        x0, x1, _ = kx.indices(self.w)
-        out = np.zeros((max(0, y1 - y0), max(0, x1 - x0)), bool)
-        bh, bw = self.blk.shape[:2]
-        by0, by1 = max(y0, self.y_off), min(y1, self.y_off + bh)
-        bx0, bx1 = max(x0, self.x_off), min(x1, self.x_off + bw)
-        if by1 > by0 and bx1 > bx0:
-            out[by0 - y0:by1 - y0, bx0 - x0:bx1 - x0] = \
-                self.blk[by0 - self.y_off:by1 - self.y_off,
-                         bx0 - self.x_off:bx1 - self.x_off]
-        if int_y:
-            out = out[0]
-        if int_x:
-            out = out[:, 0] if out.ndim == 2 else out[0]
-        return out
+        # 常规二维切片走窗口快路径；其余索引（步长、省略号、布尔/整数数组等）
+        # 回退到整页物化，语义与 ndarray 一致。
+        if isinstance(key, tuple) and len(key) == 2:
+            ky, kx = key
+            if (isinstance(ky, slice) and isinstance(kx, slice)
+                    and ky.step in (None, 1) and kx.step in (None, 1)):
+                y0, y1, _ = ky.indices(self.h)
+                x0, x1, _ = kx.indices(self.w)
+                out = np.zeros((max(0, y1 - y0), max(0, x1 - x0)), bool)
+                bh, bw = self.blk.shape[:2]
+                by0, by1 = max(y0, self.y_off), min(y1, self.y_off + bh)
+                bx0, bx1 = max(x0, self.x_off), min(x1, self.x_off + bw)
+                if by1 > by0 and bx1 > bx0:
+                    out[by0 - y0:by1 - y0, bx0 - x0:bx1 - x0] = \
+                        self.blk[by0 - self.y_off:by1 - self.y_off,
+                                 bx0 - self.x_off:bx1 - self.x_off]
+                return out
+        return self.to_full()[key]
 
 
 def _mask_view(mask: np.ndarray, x_off: int, y_off: int, h: int, w: int) -> MaskView:
